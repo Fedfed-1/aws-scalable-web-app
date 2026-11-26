@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- Added `docs/diagram-placement.md` with exact placement instructions for route tables, NAT gateways, Auto Scaling policies, WAF and Session Manager, including corrections to the exported draw.io diagram
+- Rewrote the README architecture and documentation sections around the control-placement guide
+- Clarified the subnet/route-table matrix and WAF/Session Manager placement in the architecture, security and operations documents
 - Redrew the architecture diagram in the AWS Solutions diagram style: pastel group boxes, compact service icons and numbered connectors
 - Replaced the hand-drawn diagram glyphs with the official AWS Architecture Icons and regenerated `docs/diagrams/architecture.png`
 - Restructured the README to follow the AWS Solutions repository format

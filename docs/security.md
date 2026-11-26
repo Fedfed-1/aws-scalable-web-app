@@ -18,7 +18,7 @@ TaskBoard follows a defence-in-depth model: no single control is assumed to be s
 - **No long-lived keys in the repository or on disk.** RDS generates the master password and stores it in Secrets Manager with rotation managed by RDS. The instance role reads the secret at startup.
 - **Least-privilege instance role.** It can read only the SSM parameters under `/<project>-<environment>/*` and the AL2023 AMI parameter, the specific RDS secret, the two S3 buckets, CloudWatch Logs/metrics, and the SSM Session Manager actions. It cannot write to S3, modify IAM, or read other secrets.
 - **IMDSv2 required** with `http_tokens = "required"` and a hop limit of 1, which blocks the common SSRF-to-credentials path.
-- **No SSH.** No key pair is created or referenced. Interactive access uses Systems Manager Session Manager, which is authenticated and authorized through IAM.
+- **No SSH.** No key pair is created or referenced. Interactive access uses Systems Manager Session Manager, which is authenticated and authorized through IAM. On the diagram, this is an operator → Systems Manager → private EC2 arrow, not an inbound network path.
 - **User data contains no secrets** — only the SSM prefix, bucket names, port, and log group names. Environment variables are written to a root-owned `0600` file at boot.
 
 ## Network controls
@@ -39,7 +39,7 @@ Public subnets contain only the ALB nodes and NAT gateways. EC2 instances and RD
 
 - CloudFront is the only supported public entry point. A custom origin header (`X-Origin-Verify`, 32 random characters generated at plan time) is injected by CloudFront and required by an ALB listener rule; direct requests receive 403.
 - The ALB security group also restricts source IPs to the AWS-managed CloudFront origin-facing prefix list, so a direct request fails even before the listener rule.
-- WAFv2 at the ALB runs the Common, Known Bad Inputs, IP Reputation, and SQLi managed rule groups plus a rate-based rule. Sampled requests are enabled for investigation.
+- WAFv2 at the ALB runs the Common, Known Bad Inputs, IP Reputation, and SQLi managed rule groups plus a rate-based rule. Sampled requests are enabled for investigation. Draw WAF on the ALB, not beside CloudFront; static S3 responses do not traverse the regional Web ACL.
 - Response headers enforce HSTS (one year, include subdomains, preload), CSP with no inline scripts or styles, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, and a strict referrer policy. `Server` and `X-Powered-By` are removed.
 - TLS is terminated at CloudFront. The ALB origin uses HTTP inside the VPC, and only CloudFront can reach it.
 

@@ -6,6 +6,7 @@
 
 - [Solution Overview](#solution-overview)
 - [Architecture Diagram](#architecture-diagram)
+- [Control Placement on Your Redrawn Diagram](#control-placement-on-your-redrawn-diagram)
 - [Infrastructure as Code](#infrastructure-as-code)
 - [Application](#application)
 - [Customizing the Solution](#customizing-the-solution)
@@ -43,6 +44,26 @@ The numbered flow is:
 5. The ALB distributes requests to EC2 instances in private app subnets, using `/api/health` as the target health check.
 6. The Auto Scaling group scales on CPU and requests per target, from two to six instances across two AZs.
 7. Instances read configuration from Systems Manager Parameter Store and the database password from Secrets Manager, then connect to the private Multi-AZ RDS endpoint. Telemetry and logs flow to CloudWatch and SNS.
+
+# Control Placement on Your Redrawn Diagram
+
+If you redraw the architecture, keep the controls next to the resource they protect or manage. The complete overlay instructions are in [`docs/diagram-placement.md`](docs/diagram-placement.md); the short version is:
+
+| Control | Draw it here | Label to add |
+| --- | --- | --- |
+| Public subnet route table | Next to the public subnet boundary | `0.0.0.0/0 → Internet Gateway` |
+| Private app route tables | Next to the private app subnets | `0.0.0.0/0 → NAT gateway in the same AZ` |
+| Private data route table | Next to the database subnets | `local routes only — no internet route` |
+| NAT gateways | Inside the public subnets, one per AZ, each with an EIP | `NAT-A`, `NAT-B` |
+| Auto Scaling group | Dashed box around the EC2 instances in the private app subnets | `min 2 · desired 2 · max 6` |
+| Target tracking | Inside or beside the ASG box | `CPU target 55% · 180s warm-up` |
+| Step scaling | Dashed arrow from CloudWatch alarm to the ASG | `RequestCountPerTarget > 800 → +1 / +2` |
+| AWS WAF | Badge on the regional ALB, after the CloudFront arrow | `Regional WAFv2 Web ACL associated with ALB` |
+| Session Manager | Arrow from operator → Systems Manager → private EC2 instances | `Bastion-free shell · no SSH · no port 22` |
+
+Two common mistakes to avoid: NAT gateways belong in **public** subnets, and database subnets must have **no default route** to the internet. WAF belongs on the **ALB**, not on the instances; Session Manager is an **access path**, not a network hop through the ALB.
+
+In the exported `Untitled Diagram.drawio.html`, the two middle rows and two bottom rows still say `Public Subnet`; rename them to **Private App Subnet** and **Private Data Subnet** respectively. Move the WAF icon from beside CloudFront down to the ALB, replace the single `AutoScailing Group` icon with a dashed box spanning both private app EC2 instances, and draw the Systems Manager arrow up to both instances. The full set of exact edits, including route-table labels and the duplicate Route 53 icon, is in [`docs/diagram-placement.md`](docs/diagram-placement.md#5-exact-edits-to-your-redrawn-diagram).
 
 # Infrastructure as Code
 
@@ -155,6 +176,7 @@ This solution does not send custom operational metrics to AWS. The resources dep
 # Documentation
 
 - [Architecture](docs/architecture.md) — request flow, subnet layout, scaling, data tier, edge and failure domains
+- [Diagram placement guide](docs/diagram-placement.md) — where to draw route tables, NAT, ASG policies, WAF and Session Manager
 - [Deployment guide](docs/deployment-guide.md) — prerequisites, apply, verify, custom domain and teardown
 - [Operations runbook](docs/operations-runbook.md) — health checks, logs, Session Manager, scaling, incidents and cleanup
 - [Security](docs/security.md) — identity, network, data, edge and application controls

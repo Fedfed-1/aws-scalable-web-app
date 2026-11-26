@@ -6,6 +6,7 @@ This document explains how TaskBoard is assembled and why each piece is where it
 
 - [Request flow](#request-flow)
 - [Network layout](#network-layout)
+- [Diagram placement](#diagram-placement)
 - [Edge layer](#edge-layer)
 - [Load balancing and WAF](#load-balancing-and-waf)
 - [Compute and scaling](#compute-and-scaling)
@@ -42,13 +43,29 @@ The VPC uses `10.0.0.0/16` by default and is carved into three `/24` tiers in ea
 | Private app | `10.0.10.0/24` | `10.0.11.0/24` | EC2 Auto Scaling group; no public IPs |
 | Private data | `10.0.20.0/24` | `10.0.21.0/24` | RDS primary and standby; no public IPs |
 
-Routing:
+Routing is attached at the subnet tier, not to individual instances:
 
-- Public subnet route tables use `0.0.0.0/0 → igw`.
-- Each private subnet has a route table pointing `0.0.0.0/0` at the NAT gateway in its own AZ. With `single_nat_gateway = true`, both point at one NAT gateway, which saves cost but creates a cross-AZ dependency.
-- A gateway VPC endpoint for S3 keeps artifact downloads off the NAT path where possible; its endpoint policy limits the endpoint to the artifact bucket.
+| Route table | Attached to | Default route | Intent |
+| --- | --- | --- | --- |
+| Public | Both public subnets | `0.0.0.0/0 → internet gateway` | ALB nodes and NAT gateways reach the internet |
+| Private app AZ A | `10.0.10.0/24` | `0.0.0.0/0 → NAT-A` | EC2 reaches AWS APIs and package repositories |
+| Private app AZ B | `10.0.11.0/24` | `0.0.0.0/0 → NAT-B` | Same egress path in the second AZ |
+| Private data AZ A / AZ B | `10.0.20.0/24`, `10.0.21.0/24` | none | RDS has no internet route |
+
+With `single_nat_gateway = true`, both private app route tables point at one NAT gateway, which saves cost but creates a cross-AZ dependency. A gateway VPC endpoint for S3 is attached only to the private app route tables; its endpoint policy limits the endpoint to the artifact bucket. Diagram placement for each of these labels is documented in [`diagram-placement.md`](diagram-placement.md).
 
 Network ACLs add a coarse stateless second layer: public tier allows HTTP from the internet and ephemeral returns; app tier allows HTTP from the public tier, MySQL egress, ephemeral returns, and VPC DNS; data tier allows MySQL only from the app tier plus VPC DNS, with ephemeral returns. Security groups remain the primary control because they are stateful and can reference other groups.
+
+## Diagram placement
+
+When annotating a redraw, put each control next to the resource that owns it:
+
+- **Route tables** are labels on the three subnet tiers; NAT gateways stay in the public tier and the data tier has no default route.
+- **Auto Scaling policies** are annotations on the ASG box, with the step-scaling alarm drawn as a dashed arrow from CloudWatch.
+- **WAF** is a badge on the regional ALB, with a logs arrow to CloudWatch Logs. It is not attached to CloudFront in this implementation.
+- **Session Manager** is an operator arrow through Systems Manager to the private EC2 instances, not a traffic path through the ALB.
+
+See [`diagram-placement.md`](diagram-placement.md) for placement on the specific exported draw.io diagram, including the subnet-label corrections.
 
 ## Edge layer
 

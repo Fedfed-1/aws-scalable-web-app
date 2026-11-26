@@ -74,7 +74,7 @@ The app emits a request ID on every response (`X-Request-Id`) and includes it in
 
 ## Instance access without SSH
 
-There is no bastion host and no inbound SSH rule. Use Session Manager:
+There is no bastion host and no inbound SSH rule. In the architecture diagram this is the dashed arrow from the Systems Manager icon to the EC2 instances in the private app subnets; instances reach the service over outbound HTTPS 443 via NAT. Use Session Manager:
 
 ```bash
 aws ssm start-session --target <instance-id>

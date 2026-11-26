@@ -5,6 +5,7 @@ The diagram uses the **official AWS Architecture Icons** rather than hand-drawn 
 | File | AWS icon |
 | --- | --- |
 | `aws-cloud.svg` | AWS Cloud (architecture group icon) |
+| `aws-group-region.svg` | Region (architecture group icon) |
 | `amazon-vpc.svg` | Amazon VPC (resource icon) |
 | `public-subnet.svg` | Public subnet (architecture group icon) |
 | `private-subnet.svg` | Private subnet (architecture group icon) |

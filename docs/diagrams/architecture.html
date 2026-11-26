@@ -130,6 +130,13 @@
       }
       .note b { color: var(--ink); font-weight: 600; }
 
+      .rt-note {
+        position: absolute; padding: 3px 6px; border-radius: 4px;
+        border: 1px solid rgba(90, 110, 130, 0.28); background: rgba(255, 255, 255, 0.86);
+        font-size: 9px; line-height: 1.35; color: #5d6b78; text-align: left;
+      }
+      .rt-note b { color: var(--ink); font-weight: 650; }
+
       .wires { position: absolute; inset: 0; width: 1800px; height: 1100px; pointer-events: none; z-index: 5; }
       .wire-label {
         position: absolute; transform: translate(-50%, -50%);
@@ -193,7 +200,7 @@
 
       <!-- Region and VPC -->
       <section class="group region">
-        <span class="group-label"><img src="icons/aws-cloud.svg" alt="" style="width:13px;height:13px;vertical-align:-3px;margin-right:5px;" />AWS Region · us-east-1</span>
+        <span class="group-label"><img src="icons/aws-group-region.svg" alt="" style="width:13px;height:13px;vertical-align:-3px;margin-right:5px;" />AWS Region · us-east-1</span>
         <span class="group-note">Multi-AZ by design</span>
 
         <section class="group vpc">
@@ -217,14 +224,23 @@
               <div class="sub">internet-facing · :80</div>
             </div>
 
-            <div class="badge" style="left: 232px; top: 138px;">
+            <div class="badge" style="left: 232px; top: 132px;">
               <img src="icons/aws-waf.svg" alt="" />AWS WAF
             </div>
 
-            <div class="service small" style="left: 100px; top: 270px;">
+            <div class="rt-note" style="left: 226px; top: 176px; width: 116px;">
+              <b>Regional ACL</b><br />associated with ALB
+            </div>
+
+            <div class="service small" style="left: 100px; top: 248px;">
               <img src="icons/amazon-vpc-nat-gateway.svg" alt="" />
               <div class="name">NAT Gateway</div>
-              <div class="sub">Egress · one per AZ</div>
+              <div class="sub">Egress · one per AZ · EIP</div>
+            </div>
+
+            <div class="rt-note" style="left: 18px; top: 326px; width: 314px;">
+              <b>Route table:</b> 0.0.0.0/0 → Internet Gateway<br />
+              <b>In this tier:</b> ALB nodes and NAT gateways
             </div>
           </div>
 
@@ -250,8 +266,14 @@
 
               <div class="note" style="left: 55px; top: 178px; width: 360px;">
                 Amazon Linux 2023 · Node.js · IMDSv2 · encrypted gp3<br />
-                <b>Health check:</b> /api/health · CPU + request-count scaling
+                <b>Health check:</b> /api/health<br />
+                <b>Scaling:</b> CPU target 55% · RequestCountPerTarget &gt; 800 → step +1/+2
               </div>
+            </div>
+
+            <div class="rt-note" style="left: 22px; top: 316px; width: 476px;">
+              <b>Route tables:</b> AZ a → NAT-A · AZ b → NAT-B<br />
+              No public IPs · S3 gateway endpoint attached to these route tables
             </div>
           </div>
 
@@ -276,6 +298,10 @@
               Encrypted gp3 · 7-day backups · storage autoscaling<br />
               <b>No public endpoint</b> · port 3306 from app security group only
             </div>
+
+            <div class="rt-note" style="left: 60px; top: 300px; width: 410px;">
+              <b>Route tables:</b> local routes only — no 0.0.0.0/0, no NAT path
+            </div>
           </div>
         </section>
       </section>
@@ -294,6 +320,10 @@
           <img src="icons/aws-systems-manager.svg" alt="" />
           <div class="name">AWS Systems Manager</div>
           <div class="sub">Session Manager · Parameter Store</div>
+        </div>
+
+        <div class="rt-note" style="left: 286px; top: 136px; width: 168px;">
+          <b>Operator → SSM → EC2</b><br />Bastion-free · no SSH / port 22
         </div>
 
         <div class="service compact" style="left: 490px; top: 48px;">
@@ -358,6 +388,8 @@
         <path d="M375 489 H560" fill="none" stroke="#4f6f8f" stroke-width="1.8" marker-end="url(#arrow)" />
         <path d="M1060 500 H1140" fill="none" stroke="#5b8c4a" stroke-width="1.8" marker-end="url(#arrow-green)" />
         <path d="M800 650 V820" fill="none" stroke="#8494a3" stroke-width="1.6" stroke-dasharray="6 5" marker-end="url(#arrow-dash)" />
+        <path d="M370 830 V730" fill="none" stroke="#5b8c4a" stroke-width="1.5" stroke-dasharray="6 5" marker-end="url(#arrow-green)" />
+        <path d="M570 830 V730 H690" fill="none" stroke="#8494a3" stroke-width="1.5" stroke-dasharray="6 5" marker-end="url(#arrow-dash)" />
       </svg>
 
       <span class="step" style="left: 225px; top: 125px;">1</span>
@@ -375,6 +407,8 @@
       <div class="wire-label" style="left: 450px; top: 500px;">target group :3000</div>
       <div class="wire-label green" style="left: 1090px; top: 520px;">MySQL 3306</div>
       <div class="wire-label" style="left: 885px; top: 805px;">config · secrets · telemetry</div>
+      <div class="wire-label green" style="left: 410px; top: 790px;">Session Manager</div>
+      <div class="wire-label" style="left: 610px; top: 790px;">alarms → scaling policies</div>
 
       <footer class="footer">
         <span>Architecture source: <b>docs/diagrams/architecture.html</b> · Icons: <b>AWS Architecture Icons</b></span>
