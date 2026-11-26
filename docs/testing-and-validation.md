@@ -24,7 +24,7 @@ Everything below can be reproduced without an AWS account, except the optional `
 | Bootstrap shell syntax | Render template with `terraform console`, then `bash -n` | Syntax OK |
 | Local HTTP smoke test | Express server + curl on `/`, `/static/styles.css`, `/api/health` | 200 / 200 / degraded 200 without DB |
 | Artifact packaging | `terraform plan -target=data.archive_file.app` | ZIP contains all nine app files |
-| Diagram assets | Headless Chrome load of `architecture.html`, inspect `document.images` | 30 icon references load, zero broken images |
+| Diagram assets | Headless Chrome load of `architecture.html`, inspect `document.images` | 26 icon references load, zero broken images |
 
 ## Application tests
 

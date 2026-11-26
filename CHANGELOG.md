@@ -6,7 +6,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- Redrew the architecture diagram in the AWS Solutions diagram style: pastel group boxes, compact service icons and numbered connectors
 - Replaced the hand-drawn diagram glyphs with the official AWS Architecture Icons and regenerated `docs/diagrams/architecture.png`
+- Restructured the README to follow the AWS Solutions repository format
 - Documented the icon subset and its source in `docs/diagrams/icons/README.md`
 
 ## [1.0.0] - 2026-11-26

@@ -1,129 +1,173 @@
-# TaskBoard — Scalable Web Application on AWS
+**TaskBoard — Scalable Web Application on AWS** | **[🚧 Feature request](https://github.com/Fedfed-1/aws-scalable-web-app/issues/new?labels=enhancement&title=Feature%20request)** | **[🐛 Bug report](https://github.com/Fedfed-1/aws-scalable-web-app/issues/new?labels=bug&title=Bug%20report)** | **[❓ General question](https://github.com/Fedfed-1/aws-scalable-web-app/issues/new?labels=question&title=General%20question)**
 
-A production-shaped reference architecture for an AWS Solutions Architect – Associate capstone: a small Node.js task tracker running on EC2 instances behind an Application Load Balancer and CloudFront, with a Multi-AZ MySQL database, layered security, and full observability. The entire stack is defined in Terraform and can be reviewed, validated, and deployed without any manual console steps.
+**Note**: This repository is a reference implementation for an AWS Solutions Architect – Associate capstone. It contains the architecture, Terraform code, application code and runbooks. No live AWS deployment is performed here; follow [Build and Deploy](#4-build-and-deploy) to create the stack in your own account.
 
-![TaskBoard architecture](docs/diagrams/architecture.png)
+## Table of Content
 
-The diagram uses the [official AWS Architecture Icons](https://aws.amazon.com/architecture/icons/); the SVG subset and source details are in [`docs/diagrams/icons/`](docs/diagrams/icons/).
-
-> **This repository is a reference implementation, not a deployed service.** It includes the architecture, infrastructure code, application code, and runbooks. No AWS account or live URL is required to review it. Deploying the default configuration creates billable resources — see [cost estimate](docs/cost-estimate.md).
-
-## Table of contents
-
-- [What this solution demonstrates](#what-this-solution-demonstrates)
-- [Architecture at a glance](#architecture-at-a-glance)
-- [Repository structure](#repository-structure)
-- [Quick start](#quick-start)
+- [Solution Overview](#solution-overview)
+- [Architecture Diagram](#architecture-diagram)
+- [Infrastructure as Code](#infrastructure-as-code)
+- [Application](#application)
+- [Customizing the Solution](#customizing-the-solution)
+  - [Prerequisites for Customization](#prerequisites-for-customization)
+    - [1. Clone the repository](#1-clone-the-repository)
+    - [2. Run unit tests](#2-run-unit-tests)
+    - [3. Validate infrastructure](#3-validate-infrastructure)
+    - [4. Build and deploy](#4-build-and-deploy)
+    - [5. Clean up](#5-clean-up)
+- [Collection of operational metrics](#collection-of-operational-metrics)
 - [Documentation](#documentation)
-- [Defaults and guardrails](#defaults-and-guardrails)
-- [Cost](#cost)
-- [Security](#security)
+- [External Contributors](#external-contributors)
 - [License](#license)
 
-## What this solution demonstrates
+# Solution Overview
 
-| Area | Implementation |
+TaskBoard demonstrates a highly available, production-shaped web architecture on AWS. A small Node.js task tracker runs on Amazon EC2 instances in private subnets behind an internet-facing Application Load Balancer. Amazon CloudFront provides the public entry point, caches static assets from a private Amazon S3 bucket with Origin Access Control, terminates TLS, and injects a shared header that blocks direct access to the load balancer.
+
+The solution spans two Availability Zones. Amazon Route 53 is optional: by default the CloudFront-provided domain name is used, so no domain, hosted zone or certificate is required. When a domain is configured, Route 53 alias records, an ACM certificate and a health check are created automatically.
+
+For resilience and operations, the stack includes a Multi-AZ Amazon RDS MySQL 8.0 database with credentials in AWS Secrets Manager, a least-privilege IAM instance role, AWS Systems Manager Session Manager instead of SSH, a regional AWS WAF Web ACL with managed rules and rate limiting, and a CloudWatch dashboard with alarms delivered through Amazon SNS. Everything is provisioned with Terraform and checked in CI.
+
+# Architecture Diagram
+
+![TaskBoard architecture diagram](docs/diagrams/architecture.png)
+
+_The diagram follows the AWS Solutions architecture-diagram style and uses the [official AWS Architecture Icons](https://aws.amazon.com/architecture/icons/). The editable source is [`docs/diagrams/architecture.html`](docs/diagrams/architecture.html); the SVG icon subset is in [`docs/diagrams/icons/`](docs/diagrams/icons/)._
+
+The numbered flow is:
+
+1. Clients resolve the CloudFront domain, or an optional Route 53 alias when a custom domain is configured.
+2. CloudFront terminates TLS, applies security headers and forwards dynamic requests to the ALB with an origin-verification header.
+3. Static requests for `/static/*` are served from the private S3 bucket through Origin Access Control.
+4. AWS WAF inspects requests at the regional ALB; the ALB security group accepts traffic only from CloudFront.
+5. The ALB distributes requests to EC2 instances in private app subnets, using `/api/health` as the target health check.
+6. The Auto Scaling group scales on CPU and requests per target, from two to six instances across two AZs.
+7. Instances read configuration from Systems Manager Parameter Store and the database password from Secrets Manager, then connect to the private Multi-AZ RDS endpoint. Telemetry and logs flow to CloudWatch and SNS.
+
+# Infrastructure as Code
+
+The complete stack is a flat Terraform root configuration in [`source/terraform/`](source/terraform/). Modules are intentionally avoided so the architecture can be read top to bottom.
+
+| Area | Files |
 | --- | --- |
-| High availability | Two Availability Zones, two public/private/data subnet tiers, ALB and NAT gateways in both AZs |
-| Elasticity | Auto Scaling group (2–6 instances) with CPU target tracking and ALB request-count step scaling |
-| Global delivery | CloudFront distribution, TLS termination, managed cache policies, private S3 static origin with Origin Access Control |
-| Data | Amazon RDS MySQL 8.0 Multi-AZ with encryption, automated backups, storage autoscaling, and Secrets Manager credentials |
-| Edge security | Regional AWS WAF with OWASP managed rule groups, IP reputation, and per-client rate limiting; CloudFront-only ALB origin |
-| Access control | Least-privilege security groups, NACLs, IMDSv2, no SSH, no public IPs on EC2 or RDS |
-| Operations | Systems Manager Session Manager and Parameter Store, CloudWatch dashboard, ten alarms, SNS notifications, VPC flow logs, WAF logs, AWS Budget |
-| Infrastructure as code | Flat Terraform root configuration with validation preconditions, lock file, and CI checks |
+| Provider, variables, naming | [`versions.tf`](source/terraform/versions.tf), [`providers.tf`](source/terraform/providers.tf), [`variables.tf`](source/terraform/variables.tf), [`locals.tf`](source/terraform/locals.tf) |
+| Networking | [`network.tf`](source/terraform/network.tf), [`security-groups.tf`](source/terraform/security-groups.tf), [`nacl.tf`](source/terraform/nacl.tf) |
+| Edge and content | [`cloudfront.tf`](source/terraform/cloudfront.tf), [`s3.tf`](source/terraform/s3.tf), [`waf.tf`](source/terraform/waf.tf) |
+| Load balancing and compute | [`alb.tf`](source/terraform/alb.tf), [`compute.tf`](source/terraform/compute.tf), [`iam.tf`](source/terraform/iam.tf) |
+| Data and configuration | [`rds.tf`](source/terraform/rds.tf), [`ssm.tf`](source/terraform/ssm.tf) |
+| Optional DNS | [`route53.tf`](source/terraform/route53.tf) |
+| Observability | [`monitoring.tf`](source/terraform/monitoring.tf) |
+| Outputs | [`outputs.tf`](source/terraform/outputs.tf) |
 
-The application itself is deliberately small: an Express API with a task CRUD endpoints, a server-rendered HTML UI, a health endpoint used by the load balancer, and structured JSON logging. It exists to make the infrastructure observable and testable, not to be a product.
+The configuration uses provider version constraints, a lock file, validation checks for the two-AZ and DNS-variable requirements, and a GitHub Actions workflow that runs `terraform fmt`, `terraform validate`, application tests and shell syntax checks. `terraform apply` is deliberately a manual, reviewed step.
 
-## Architecture at a glance
+# Application
 
-1. A viewer requests the public URL. Route 53 resolves it only when a custom domain is configured; otherwise the CloudFront DNS name is used directly.
-2. CloudFront terminates TLS, applies security headers, serves `/static/*` from a private S3 bucket through OAC, and forwards dynamic requests to the ALB origin.
-3. The ALB is in public subnets and is protected by AWS WAF. Its security group accepts traffic from the CloudFront origin-facing prefix list, and its listener requires a shared `X-Origin-Verify` header injected by CloudFront. Direct ALB access returns 403 by default.
-4. The ALB distributes requests to EC2 instances in private application subnets. The Auto Scaling group replaces unhealthy instances and scales on CPU and requests per target.
-5. Instances read configuration from Parameter Store and database credentials from Secrets Manager using their instance role, then connect to the private Multi-AZ RDS endpoint.
-6. Outbound 443 traffic (packages, SSM, Secrets Manager, CloudWatch) flows through NAT gateways; no instance has a public IP or an inbound SSH rule.
+The TaskBoard application is a small Express service in [`source/app/`](source/app/). It renders a server-side HTML page, exposes task CRUD endpoints, and provides `/api/health` for the ALB and `/api/info` for deployment verification. It reads runtime configuration from Parameter Store and database credentials from Secrets Manager using the instance role. Static assets are kept in [`source/static/`](source/static/) so the strict Content Security Policy needs no inline scripts or styles.
 
-The full diagram source is [`docs/diagrams/architecture.html`](docs/diagrams/architecture.html). The PNG is generated from it with a headless browser so the diagram stays editable in version control.
+The unit tests use Node's built-in test runner and inject fake database and identity dependencies, so they run without AWS credentials or a database.
 
-## Repository structure
+# Customizing the Solution
 
-```text
-.
-├── docs/
-│   ├── architecture.md             # Detailed service-by-service walkthrough
-│   ├── deployment-guide.md         # Prerequisites, apply, verify, teardown
-│   ├── operations-runbook.md       # Day-2 procedures and failure response
-│   ├── security.md                 # Security controls and threat model
-│   ├── cost-estimate.md            # Monthly on-demand cost breakdown
-│   ├── testing-and-validation.md   # What is tested and how to reproduce it
-│   ├── design-decisions.md         # Choices, alternatives, and trade-offs
-│   └── diagrams/
-│       ├── architecture.html       # Editable diagram source
-│       ├── architecture.png        # Rendered diagram embedded above
-│       └── icons/                  # Official AWS Architecture Icons used by the diagram
-├── scripts/
-│   ├── validate.sh                 # Local formatting, syntax, and unit checks
-│   └── smoke-test.sh               # Local HTTP checks against the Express app
-├── source/
-│   ├── app/                        # Node.js / Express application and tests
-│   ├── static/                     # CSS, browser JavaScript, favicon
-│   └── terraform/                  # Flat root configuration (all AWS resources)
-└── .github/workflows/validate.yml  # CI: fmt, validate, npm test, shell syntax
-```
+Each area has its own source directory. Start with [`docs/architecture.md`](docs/architecture.md) for the service-by-service design, then use the [deployment guide](docs/deployment-guide.md) for end-to-end instructions.
 
-## Quick start
+## Prerequisites for Customization
+
+- Terraform 1.5 or newer (validated with 1.9.8)
+- Node.js 20 or newer and npm
+- AWS CLI configured with credentials that can create VPC, EC2, ALB, RDS, S3, CloudFront, WAF, IAM, SSM, CloudWatch, SNS and Budgets resources
+- An AWS Region with at least two Availability Zones
+- An email address to confirm the SNS alarm subscription
+
+### 1. Clone the repository
 
 ```bash
-git clone <this-repository-url>
-cd taskboard-aws
+git clone https://github.com/Fedfed-1/aws-scalable-web-app.git
+cd aws-scalable-web-app
+export MAIN_DIRECTORY=$PWD
+```
 
-# Application tests (no AWS account needed)
-cd source/app && npm ci && npm test && cd ../..
+### 2. Run unit tests
 
-# Infrastructure syntax validation (no credentials needed)
-cd source/terraform
-terraform init -backend=false
+After changing the application, run the unit tests:
+
+```bash
+cd $MAIN_DIRECTORY/source/app
+npm ci
+npm test
+```
+
+`./scripts/validate.sh` from the repository root runs all offline checks: Terraform formatting and validation, shell syntax, and the Node tests.
+
+### 3. Validate infrastructure
+
+```bash
+cd $MAIN_DIRECTORY/source/terraform
 terraform fmt -check -recursive
+terraform init -backend=false
 terraform validate
 ```
 
-To deploy, copy `source/terraform/terraform.tfvars.example` to `terraform.tfvars`, set your alarm email, configure AWS credentials, then follow the [deployment guide](docs/deployment-guide.md). The default configuration uses the CloudFront URL — no domain or Route 53 hosted zone is required.
+These commands do not require AWS credentials and do not create resources.
 
-## Documentation
+### 4. Build and deploy
 
-- [Architecture](docs/architecture.md) — request flow, subnet layout, scaling, data tier, edge, and failure domains
-- [Deployment guide](docs/deployment-guide.md) — from a clean checkout to a verified stack, including optional custom domain
-- [Operations runbook](docs/operations-runbook.md) — health checks, log locations, scaling, deployments, incident response, teardown
-- [Security](docs/security.md) — identity, network, data, edge, and application controls
+```bash
+cd $MAIN_DIRECTORY/source/terraform
+cp terraform.tfvars.example terraform.tfvars
+# Set alarm_email_addresses = ["you@example.com"] in terraform.tfvars
+terraform init
+terraform plan -out=tfplan
+terraform apply tfplan
+```
+
+Verify the deployment:
+
+```bash
+terraform output app_url
+terraform output health_check_url
+curl -fsS "$(terraform output -raw health_check_url)"
+```
+
+_Note:_
+
+- **Deploying the default configuration creates billable resources.** See [cost-estimate.md](docs/cost-estimate.md); the estimate is roughly $130–170 per month in `us-east-1`.
+- **MY_EMAIL**: replace the example alarm email with an address you can access, then confirm the SNS subscription.
+- **Custom domain (optional)**: set both `domain_name` and `hosted_zone_id` to enable ACM, Route 53 aliases and the health check. Leave both empty to use the CloudFront domain.
+- **Direct origin debugging (optional)**: set `alb_allow_public_access = true` and `enable_origin_secret = false`; keep the defaults in normal use.
+- **Region**: change `aws_region` in `terraform.tfvars` if you do not want `us-east-1`.
+
+### 5. Clean up
+
+```bash
+cd $MAIN_DIRECTORY/source/terraform
+# If you want the database removed:
+#   set rds_deletion_protection = false in terraform.tfvars and apply first
+terraform destroy
+```
+
+Keep `rds_skip_final_snapshot = false` to retain a final snapshot, and set `force_destroy_buckets = true` only if you intend to empty the S3 buckets during cleanup.
+
+# Collection of operational metrics
+
+This solution does not send custom operational metrics to AWS. The resources deployed in your account emit standard Amazon CloudWatch metrics, logs and alarms, and all of those remain inside your account. The optional AWS Budget sends cost notifications to the email list you configure. The GitHub Actions workflow performs validation only and does not deploy or collect telemetry.
+
+# Documentation
+
+- [Architecture](docs/architecture.md) — request flow, subnet layout, scaling, data tier, edge and failure domains
+- [Deployment guide](docs/deployment-guide.md) — prerequisites, apply, verify, custom domain and teardown
+- [Operations runbook](docs/operations-runbook.md) — health checks, logs, Session Manager, scaling, incidents and cleanup
+- [Security](docs/security.md) — identity, network, data, edge and application controls
 - [Cost estimate](docs/cost-estimate.md) — itemized monthly estimate and savings levers
-- [Testing and validation](docs/testing-and-validation.md) — automated checks performed in this repository
-- [Design decisions](docs/design-decisions.md) — why each major choice was made
+- [Testing and validation](docs/testing-and-validation.md) — automated and manual checks
+- [Design decisions](docs/design-decisions.md) — choices, alternatives and trade-offs
+- [Changelog](CHANGELOG.md), [Contributing](CONTRIBUTING.md) and [Security policy](SECURITY.md)
 
-## Defaults and guardrails
+# External Contributors
 
-| Setting | Default | Reason |
-| --- | --- | --- |
-| `single_nat_gateway` | `false` | NAT redundancy across both AZs |
-| `asg_min_size` / `desired` / `max` | `2 / 2 / 6` | Always at least one instance per AZ |
-| `rds_instance_class` | `db.t4g.micro` | Smallest Multi-AZ-capable current generation class |
-| `rds_deletion_protection` | `true` | Prevents accidental database destruction |
-| `rds_skip_final_snapshot` | `false` | Keeps a final snapshot on destroy |
-| `enable_origin_secret` | `true` | Blocks direct-to-ALB requests |
-| `cloudfront_price_class` | `PriceClass_100` | Lowest-cost US/Europe edge coverage |
-| `domain_name` / `hosted_zone_id` | empty | Uses the CloudFront-provided domain |
-| `force_destroy_buckets` | `false` | Protects S3 content from accidental deletion |
+No external contributors yet. Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Two Terraform `check` blocks fail validation early if fewer than two AZs are available or if only one of `domain_name` / `hosted_zone_id` is set.
+# License
 
-## Cost
-
-The default stack is not free tier. A realistic on-demand estimate for `us-east-1` is **$130–170 per month**, dominated by Multi-AZ RDS and the two NAT gateways. The deployment creates an AWS Budget with 80% and 100% actual-cost alerts when an email address is configured. See [cost-estimate.md](docs/cost-estimate.md) for the breakdown and options that reduce spend.
-
-## Security
-
-No credentials are stored in the repository. RDS generates the master password in Secrets Manager and rotates it; instances assume an IAM instance role with narrowly scoped read permissions; user data contains only non-secret configuration. IMDSv2 is required, the root volume is encrypted, all S3 buckets are private and encrypted, and the application sets a strict Content Security Policy. See [security.md](docs/security.md).
-
-## License
-
-MIT — see [LICENSE](LICENSE). Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Report security issues privately as described in [SECURITY.md](SECURITY.md).
+Copyright (c) 2026 TaskBoard contributors  
+SPDX-License-Identifier: MIT. See [LICENSE](LICENSE).

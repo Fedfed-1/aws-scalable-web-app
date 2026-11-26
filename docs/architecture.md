@@ -1,6 +1,6 @@
 # Architecture
 
-This document explains how TaskBoard is assembled and why each piece is where it is. For the visual version, see [`diagrams/architecture.png`](diagrams/architecture.png) (source: [`diagrams/architecture.html`](diagrams/architecture.html)). The service glyphs are the [official AWS Architecture Icons](https://aws.amazon.com/architecture/icons/), stored under [`diagrams/icons/`](diagrams/icons/).
+This document explains how TaskBoard is assembled and why each piece is where it is. For the visual version, see [`diagrams/architecture.png`](diagrams/architecture.png) (source: [`diagrams/architecture.html`](diagrams/architecture.html)). The diagram follows the AWS Solutions architecture-diagram style and uses the [official AWS Architecture Icons](https://aws.amazon.com/architecture/icons/) stored under [`diagrams/icons/`](diagrams/icons/).
 
 ## Table of contents
 

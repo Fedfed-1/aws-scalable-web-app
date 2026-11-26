@@ -2,827 +2,384 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>TaskBoard — AWS architecture</title>
+    <title>TaskBoard on AWS — solution architecture</title>
     <style>
       :root {
-        --ink: #1c1b18;
-        --muted: #6f6c63;
-        --faint: #928d81;
-        --line: #d9d3c7;
-        --line-strong: #c5bdac;
-        --paper: #f6f3ec;
-        --surface: #fffdf8;
-        --orange: #d9552b;
-        --orange-soft: #fff3ea;
-        --green: #2f6b4f;
-        --green-soft: #eef5f0;
-        --amber: #a9761a;
-        --mono: "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace;
-        --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+        --ink: #1f2933;
+        --muted: #607080;
+        --blue: #2e75b6;
+        --blue-line: #5b9bd5;
+        --blue-fill: #f4f9ff;
+        --vpc-border: #6c8ebf;
+        --public-fill: #fff2cc;
+        --public-border: #d6b656;
+        --app-fill: #e9f3e6;
+        --app-border: #82b366;
+        --data-fill: #dae8fc;
+        --data-border: #6c8ebf;
+        --shared-fill: #f5f5f5;
+        --shared-border: #b7b7b7;
+        --dash: #8494a3;
       }
 
       * { box-sizing: border-box; }
       html, body { margin: 0; padding: 0; }
       body {
-        background: var(--paper);
+        width: 1800px;
+        height: 1100px;
+        background: #ffffff;
         color: var(--ink);
-        font-family: var(--sans);
+        font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
         -webkit-font-smoothing: antialiased;
       }
 
-      .canvas {
-        position: relative;
-        width: 2400px;
-        height: 1500px;
-        overflow: hidden;
-        background:
-          radial-gradient(circle at 1px 1px, rgba(28, 27, 24, 0.11) 1px, transparent 0) 0 0 / 26px 26px,
-          var(--paper);
-      }
+      .canvas { position: relative; width: 1800px; height: 1100px; overflow: hidden; background: #fff; }
 
-      .header-title { position: absolute; left: 64px; top: 42px; }
-      .header-title h1 {
-        margin: 0;
-        font-size: 46px;
-        letter-spacing: -0.05em;
-        line-height: 1;
-        font-weight: 760;
+      .title { position: absolute; left: 56px; top: 38px; }
+      .title h1 { margin: 0; font-size: 34px; line-height: 1; letter-spacing: -0.02em; font-weight: 650; }
+      .title p { margin: 9px 0 0; font-size: 14px; color: var(--muted); }
+      .caption {
+        position: absolute; right: 56px; top: 45px; text-align: right;
+        font-size: 12px; line-height: 1.5; color: var(--muted);
       }
-      .header-title p {
-        margin: 12px 0 0;
-        color: var(--muted);
-        font-family: var(--mono);
-        font-size: 13px;
-        letter-spacing: 0.1em;
-        text-transform: uppercase;
-      }
-      .header-meta {
+      .caption b { color: var(--blue); font-weight: 600; }
+      .rule { position: absolute; left: 56px; right: 56px; top: 96px; height: 1px; background: #d9e1e8; }
+
+      .group {
         position: absolute;
-        right: 64px;
-        top: 56px;
-        display: flex;
-        gap: 10px;
-        align-items: center;
-      }
-      .pill {
-        border: 1px solid var(--line-strong);
-        border-radius: 999px;
-        padding: 7px 13px;
-        color: var(--muted);
-        font-family: var(--mono);
-        font-size: 11px;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        background: rgba(255, 253, 248, 0.7);
-      }
-      .pill-accent { color: var(--orange); border-color: rgba(217, 85, 43, 0.4); background: var(--orange-soft); }
-
-      .rule { position: absolute; left: 64px; right: 64px; top: 132px; height: 1px; background: var(--line); }
-
-      .panel { position: absolute; border-radius: 18px; }
-
-      .panel-label {
-        position: absolute;
-        font-family: var(--mono);
-        font-size: 11px;
-        letter-spacing: 0.13em;
-        text-transform: uppercase;
-        color: var(--faint);
-        z-index: 3;
-      }
-
-      .edge-band {
-        left: 64px; top: 150px; width: 1670px; height: 190px;
-        border: 1px solid var(--line);
-        background: rgba(255, 253, 248, 0.55);
-      }
-      .edge-label { left: 24px; top: 16px; }
-
-      .region {
-        left: 64px; top: 370px; width: 1670px; height: 1020px;
-        border: 1.5px solid var(--line-strong);
-        background: rgba(255, 253, 248, 0.4);
-        z-index: 0;
-      }
-      .region-label { left: 26px; top: 18px; color: var(--muted); }
-      .region-sub {
-        position: absolute; right: 26px; top: 18px;
-        font-family: var(--mono); font-size: 11px; color: var(--faint);
-        z-index: 3;
-      }
-
-      .vpc {
-        left: 32px; top: 56px; width: 1606px; height: 938px;
-        border: 1.5px dashed #9eb6a9;
-        background: rgba(238, 245, 240, 0.72);
-        border-radius: 16px;
-        z-index: 1;
-      }
-      .vpc-label { left: 20px; top: 14px; color: #4e6c5c; }
-      .vpc-sub {
-        position: absolute; right: 20px; top: 14px;
-        font-family: var(--mono); font-size: 11px; color: #759082;
-        z-index: 3;
-      }
-
-      .az {
-        position: absolute; top: 208px; width: 760px; height: 712px;
-        border: 1px solid var(--line);
-        border-radius: 14px;
-        background: rgba(255, 253, 248, 0.65);
-        z-index: 2;
-      }
-      .az-a { left: 32px; }
-      .az-b { left: 812px; }
-      .az-head {
-        position: absolute; left: 18px; top: 12px; right: 18px;
-        display: flex; align-items: center; justify-content: space-between;
-        font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted);
-      }
-      .az-head strong { color: var(--ink); font-weight: 650; letter-spacing: 0.04em; }
-
-      .subnet {
-        position: absolute; left: 18px; right: 18px;
-        border-radius: 12px;
-        border: 1px solid var(--line);
-      }
-      .subnet-public { top: 44px; height: 112px; background: rgba(255, 153, 0, 0.055); }
-      .subnet-app { top: 172px; height: 216px; background: rgba(28, 27, 24, 0.028); }
-      .subnet-data { top: 404px; height: 270px; background: rgba(47, 107, 79, 0.055); }
-      .subnet-label {
-        position: absolute; left: 14px; top: 9px;
-        font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint);
-      }
-
-      .card {
-        position: absolute;
-        border: 1px solid var(--line);
-        border-radius: 12px;
-        background: var(--surface);
-        box-shadow: 0 1px 0 rgba(28, 27, 24, 0.04);
-        z-index: 4;
-      }
-      .svc { display: flex; align-items: center; gap: 13px; padding: 14px 16px; }
-      .svc .copy { min-width: 0; }
-      .svc-name { font-size: 18px; font-weight: 680; letter-spacing: -0.02em; line-height: 1.15; }
-      .svc-sub { margin-top: 3px; font-size: 12.5px; color: var(--muted); line-height: 1.35; }
-      .tile {
-        flex: 0 0 auto;
-        display: grid; place-items: center;
-        width: 42px; height: 42px;
+        border: 1.5px solid var(--blue-line);
         border-radius: 10px;
-        background: var(--paper);
-        border: 1px solid var(--line);
-        color: var(--ink);
+        background: var(--blue-fill);
       }
-      .tile svg { width: 24px; height: 24px; }
-      .tile img { display: block; width: 28px; height: 28px; }
-      .tile-small img { width: 22px; height: 22px; }
-      .alb .tile img { width: 30px; height: 30px; }
-      .waf-badge .tile img { width: 24px; height: 24px; }
-      .panel-label img, .az-head img { width: 15px; height: 15px; vertical-align: -4px; margin-right: 7px; }
+      .group-label {
+        position: absolute; top: -11px; left: 22px;
+        padding: 1px 8px; background: #fff;
+        font-size: 12px; font-weight: 650; color: #2c618f;
+        letter-spacing: 0.01em;
+      }
+      .group-note {
+        position: absolute; top: -10px; right: 22px;
+        padding: 1px 8px; background: #fff;
+        font-size: 10px; color: #7d8b96;
+      }
+
+      .region { left: 70px; top: 250px; width: 1660px; height: 540px; }
+      .vpc {
+        left: 40px; top: 50px; width: 1580px; height: 460px;
+        border-style: dashed; border-color: var(--vpc-border); background: #fbfdff;
+      }
+      .vpc .group-label { color: var(--vpc-border); }
+
+      .subnet { position: absolute; top: 50px; height: 380px; border-radius: 8px; border: 1.5px solid; }
+      .subnet-label {
+        position: absolute; left: 12px; top: 8px;
+        font-size: 11px; font-weight: 650; letter-spacing: 0.01em;
+      }
       .subnet-label img { width: 13px; height: 13px; vertical-align: -3px; margin-right: 5px; }
-      .asg-label img { width: 13px; height: 13px; vertical-align: -3px; margin-right: 5px; }
-      .tile-orange { color: var(--orange); background: var(--orange-soft); border-color: rgba(217, 85, 43, 0.28); }
-      .tile-green { color: var(--green); background: var(--green-soft); border-color: rgba(47, 107, 79, 0.25); }
-      .tile-small { width: 34px; height: 34px; border-radius: 8px; }
-      .tile-small svg { width: 19px; height: 19px; }
-
-      .users { left: 24px; top: 54px; width: 176px; height: 96px; }
-      .route53 { left: 232px; top: 54px; width: 190px; height: 96px; }
-      .cloudfront { left: 454px; top: 46px; width: 248px; height: 112px; border: 2px solid var(--orange); background: var(--orange-soft); }
-      .s3 { left: 734px; top: 54px; width: 200px; height: 96px; }
-      .edge-note {
-        position: absolute; left: 976px; top: 50px; width: 660px;
-        font-size: 13px; color: var(--muted); line-height: 1.6; z-index: 4;
-      }
-      .edge-note b { color: var(--ink); font-weight: 620; }
-      .edge-note code { font-family: var(--mono); font-size: 11.5px; color: var(--orange); }
-      .edge-note .small { display: block; margin-top: 8px; font-size: 11.5px; color: var(--faint); }
-
-      .igw { left: 728px; top: -30px; width: 150px; height: 56px; padding: 9px 11px; gap: 9px; }
-      .igw .svc-name { font-size: 13px; }
-      .igw .svc-sub { font-size: 10px; }
-
-      .alb {
-        position: absolute; left: 60px; top: 86px; width: 1486px; height: 104px;
-        border-radius: 14px;
-        background: var(--ink);
-        color: #f8f4ec;
-        padding: 18px 22px;
-        display: flex; align-items: center; gap: 16px;
-        box-shadow: 0 10px 24px rgba(28, 27, 24, 0.16);
-        z-index: 5;
-      }
-      .alb .tile { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.18); color: #f8f4ec; }
-      .alb-title { font-size: 21px; font-weight: 680; letter-spacing: -0.025em; }
-      .alb-sub { margin-top: 4px; color: #c9c3b6; font-size: 12.5px; }
-      .alb-sub .mono { font-family: var(--mono); font-size: 11px; color: #efe9dc; }
-      .alb-tags { margin-left: auto; display: flex; gap: 7px; padding-right: 214px; }
-      .alb-tags span {
-        border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 999px; padding: 5px 9px;
-        font-family: var(--mono); font-size: 9.5px; color: #c9c3b6; letter-spacing: 0.04em;
-      }
-      .waf-badge {
-        position: absolute; right: 16px; top: 14px; bottom: 14px; width: 186px;
-        border-radius: 10px; background: var(--orange-soft); color: var(--ink);
-        padding: 10px 12px; display: flex; align-items: center; gap: 10px;
-      }
-      .waf-badge .tile { width: 34px; height: 34px; background: #fff; border-color: rgba(217, 85, 43, 0.3); color: var(--orange); }
-      .waf-badge .tile svg { width: 20px; height: 20px; }
-      .waf-title { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; }
-      .waf-sub { margin-top: 2px; font-family: var(--mono); font-size: 9px; color: var(--muted); line-height: 1.45; }
-
-      .nat {
-        position: absolute; left: 18px; top: 36px; width: 250px; height: 64px;
-        display: flex; align-items: center; gap: 11px; padding: 10px 12px;
-      }
-      .nat .svc-name { font-size: 14px; }
-      .nat .svc-sub { font-size: 10.5px; }
-      .route-tag {
-        position: absolute; left: 470px; top: 40px; width: 220px;
-        font-family: var(--mono); font-size: 9.5px; line-height: 1.7; color: var(--faint);
-      }
-      .route-tag b { color: var(--muted); font-weight: 600; }
+      .subnet-cidr { position: absolute; right: 12px; top: 9px; font-size: 9.5px; opacity: 0.72; }
+      .public { left: 40px; width: 350px; background: var(--public-fill); border-color: var(--public-border); }
+      .public .subnet-label { color: #8a6d1d; }
+      .app { left: 430px; width: 520px; background: var(--app-fill); border-color: var(--app-border); }
+      .app .subnet-label { color: #4e7a3d; }
+      .data { left: 990px; width: 530px; background: var(--data-fill); border-color: var(--data-border); }
+      .data .subnet-label { color: #3f6791; }
 
       .asg {
-        position: absolute; left: 14px; top: 34px; right: 14px; height: 168px;
-        border: 1.5px dashed #b9b09e; border-radius: 12px;
-        background: rgba(255, 253, 248, 0.35);
-        z-index: 3;
+        position: absolute; left: 25px; top: 40px; width: 470px; height: 260px;
+        border: 1.5px dashed #82b366; border-radius: 8px; background: rgba(255,255,255,0.55);
       }
       .asg-label {
-        position: absolute; left: 12px; top: -9px;
-        background: var(--surface); padding: 1px 7px;
-        font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.05em; color: var(--muted);
+        position: absolute; top: -10px; left: 16px; padding: 1px 7px;
+        background: var(--app-fill); color: #4e7a3d;
+        font-size: 10px; font-weight: 650;
       }
-      .ec2 { position: absolute; left: 16px; top: 22px; right: 16px; padding: 13px 15px; }
-      .ec2-row { display: flex; align-items: flex-start; gap: 12px; }
-      .ec2-row .copy { padding-top: 1px; }
-      .ec2-name { font-size: 17px; font-weight: 680; letter-spacing: -0.02em; }
-      .ec2-sub { margin-top: 3px; color: var(--muted); font-size: 12px; }
+      .asg-label img { width: 12px; height: 12px; vertical-align: -3px; margin-right: 5px; }
+
+      .shared {
+        left: 70px; top: 830px; width: 1660px; height: 200px;
+        background: var(--shared-fill); border-color: var(--shared-border);
+      }
+      .shared .group-label { color: #666; }
+      .shared-note {
+        position: absolute; left: 22px; bottom: 12px;
+        font-size: 10px; color: #7b7b7b;
+      }
+
+      .service { position: absolute; width: 150px; text-align: center; }
+      .service img { display: block; width: 42px; height: 42px; margin: 0 auto 6px; }
+      .service .name { font-size: 12px; font-weight: 650; line-height: 1.2; }
+      .service .sub { margin-top: 2px; font-size: 9.5px; line-height: 1.3; color: var(--muted); }
+      .service.small { width: 130px; }
+      .service.small img { width: 34px; height: 34px; }
+      .service.small .name { font-size: 11px; }
+      .service.compact { width: 140px; }
+      .service.compact img { width: 38px; height: 38px; }
+      .service.compact .name { font-size: 11px; }
+      .service.highlight .name { color: var(--blue); }
+
       .badge {
-        margin-left: auto; flex: 0 0 auto;
-        border-radius: 999px; padding: 5px 9px;
-        font-family: var(--mono); font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase;
+        position: absolute; display: inline-flex; align-items: center; gap: 6px;
+        padding: 5px 9px; border: 1px solid #e0b4b4; border-radius: 6px;
+        background: #f8cecc; color: #7a3838;
+        font-size: 10px; font-weight: 650;
       }
-      .badge-private { color: var(--green); background: var(--green-soft); border: 1px solid rgba(47, 107, 79, 0.22); }
-      .meta-grid {
-        display: grid; grid-template-columns: 1fr 1fr; gap: 5px 18px;
-        margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--line);
-        font-family: var(--mono); font-size: 9.5px; color: var(--faint);
-      }
-      .meta-grid span::before { content: "·"; color: var(--orange); margin-right: 6px; }
+      .badge img { width: 20px; height: 20px; }
 
-      .rds { position: absolute; left: 18px; top: 34px; width: 688px; height: 180px; padding: 15px 16px; }
-      .rds .ec2-row { align-items: center; }
-      .rds-name { font-size: 17px; font-weight: 680; letter-spacing: -0.02em; }
-      .rds-sub { margin-top: 3px; font-size: 12px; color: var(--muted); }
-      .rds .badge { font-size: 9.5px; }
-      .badge-primary { color: var(--orange); background: var(--orange-soft); border: 1px solid rgba(217, 85, 43, 0.25); }
-      .badge-standby { color: var(--muted); background: var(--paper); border: 1px solid var(--line); }
-      .rds-meta {
-        display: flex; gap: 16px; flex-wrap: wrap;
-        margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line);
-        font-family: var(--mono); font-size: 9.5px; color: var(--faint);
+      .note {
+        position: absolute; font-size: 9.5px; line-height: 1.4; color: #6c7a86; text-align: center;
       }
-      .rds-meta b { color: var(--ink); font-weight: 600; }
-      .data-note {
-        position: absolute; left: 22px; top: 226px;
-        font-family: var(--mono); font-size: 9.5px; color: var(--faint);
-      }
-      .data-note b { color: var(--green); font-weight: 600; }
+      .note b { color: var(--ink); font-weight: 600; }
 
-      .sidebar {
-        left: 1758px; top: 150px; width: 578px; height: 1240px;
-        border: 1px solid var(--line-strong);
-        background: rgba(255, 253, 248, 0.72);
-      }
-      .sidebar > h2 {
-        position: absolute; left: 26px; top: 22px; margin: 0;
-        font-size: 25px; letter-spacing: -0.035em; font-weight: 720;
-      }
-      .sidebar-sub {
-        position: absolute; left: 26px; top: 62px; width: 510px;
-        color: var(--muted); font-size: 12.5px; line-height: 1.5;
-      }
-      .op-card {
-        position: absolute; left: 26px; width: 526px; height: 132px;
-        border: 1px solid var(--line); border-radius: 13px;
-        background: var(--surface); padding: 14px 16px;
-        display: flex; gap: 13px;
-      }
-      .op-card .copy { min-width: 0; }
-      .op-title { font-size: 15.5px; font-weight: 680; letter-spacing: -0.015em; }
-      .op-desc { margin-top: 4px; color: var(--muted); font-size: 11.6px; line-height: 1.5; }
-      .op-tag {
-        position: absolute; left: 62px; bottom: 10px;
-        font-family: var(--mono); font-size: 9px; letter-spacing: 0.05em; color: var(--faint);
-      }
-      .op-ssm { top: 100px; }
-      .op-cw { top: 248px; }
-      .op-sns { top: 396px; }
-      .op-secrets { top: 544px; }
-      .op-logs { top: 692px; }
-      .op-iac { top: 840px; }
-      .op-guard { top: 988px; height: 148px; }
-      .guard-list { margin: 6px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; }
-      .guard-list li {
-        position: relative; padding-left: 14px;
-        font-size: 11px; color: var(--muted); line-height: 1.4;
-      }
-      .guard-list li::before { content: "✓"; position: absolute; left: 0; color: var(--green); font-size: 10px; }
-      .cost-note {
-        position: absolute; left: 26px; right: 26px; bottom: 20px;
-        border-top: 1px solid var(--line); padding-top: 12px;
-        color: var(--faint); font-size: 10.8px; line-height: 1.55;
-      }
-      .cost-note b { color: var(--muted); font-weight: 600; }
-
-      .wires { position: absolute; inset: 0; width: 2400px; height: 1500px; pointer-events: none; z-index: 2; }
-      .flow-label {
+      .wires { position: absolute; inset: 0; width: 1800px; height: 1100px; pointer-events: none; z-index: 5; }
+      .wire-label {
         position: absolute; transform: translate(-50%, -50%);
-        padding: 4px 8px; border-radius: 6px;
-        background: rgba(246, 243, 236, 0.96);
-        border: 1px solid var(--line);
-        font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.02em; color: var(--muted);
-        white-space: nowrap; z-index: 8;
+        padding: 2px 6px; background: #fff; border: 1px solid #d9e1e8; border-radius: 4px;
+        font-size: 9px; color: #5d6b78; white-space: nowrap; z-index: 7;
       }
-      .flow-label.accent { color: var(--orange); border-color: rgba(217, 85, 43, 0.3); background: var(--orange-soft); }
-      .flow-label.green { color: var(--green); border-color: rgba(47, 107, 79, 0.3); background: var(--green-soft); }
-      .flow-label.narrow { width: 86px; white-space: normal; text-align: center; line-height: 1.35; padding: 3px 5px; }
-      .flow-num {
+      .wire-label.accent { color: #2c618f; border-color: #b7d2e8; }
+      .wire-label.green { color: #4e7a3d; border-color: #bfd6b6; }
+      .step {
         position: absolute; transform: translate(-50%, -50%);
-        display: grid; place-items: center;
-        width: 22px; height: 22px; border-radius: 999px;
-        background: var(--orange); color: #fff;
-        font-family: var(--mono); font-size: 10px; font-weight: 700;
-        box-shadow: 0 0 0 3px var(--paper); z-index: 9;
+        display: grid; place-items: center; width: 21px; height: 21px;
+        border-radius: 50%; background: var(--blue); color: #fff;
+        font-size: 10px; font-weight: 700; box-shadow: 0 0 0 3px #fff; z-index: 8;
       }
+      .step.optional { background: #7f9db5; }
 
       .footer {
-        position: absolute; left: 64px; right: 64px; bottom: 22px;
-        display: flex; align-items: center; justify-content: space-between;
-        font-family: var(--mono); font-size: 10px; color: var(--faint);
+        position: absolute; left: 56px; right: 56px; bottom: 22px;
+        display: flex; justify-content: space-between;
+        font-size: 10px; color: #8a97a3;
       }
-      .legend { display: flex; gap: 20px; align-items: center; }
-      .legend span { display: inline-flex; align-items: center; gap: 7px; }
-      .legend i { display: inline-block; width: 26px; height: 0; border-top: 2px solid var(--ink); }
-      .legend .dash { border-top-style: dashed; border-color: var(--muted); }
-      .legend .orange { border-color: var(--orange); }
+      .footer b { color: #607080; font-weight: 600; }
     </style>
   </head>
   <body>
     <div class="canvas">
-      <header class="header-title">
-        <h1>TaskBoard</h1>
-        <p>Scalable web application · AWS Solutions Architect – Associate capstone</p>
-      </header>
-      <div class="header-meta">
-        <span class="pill">Terraform reference architecture</span>
-        <span class="pill pill-accent">us-east-1 · 2 AZs</span>
+      <div class="title">
+        <h1>TaskBoard on AWS</h1>
+        <p>Highly available web application · AWS Solutions Architect – Associate capstone</p>
+      </div>
+      <div class="caption">
+        <b>Terraform reference architecture</b><br />
+        Two Availability Zones · CloudFront URL by default
       </div>
       <div class="rule"></div>
 
       <!-- Global edge -->
-      <section class="panel edge-band">
-        <span class="panel-label edge-label">Edge &amp; global services</span>
+      <div class="service" style="left: 55px; top: 112px;">
+        <img src="icons/aws-users.svg" alt="" />
+        <div class="name">Users</div>
+        <div class="sub">Web and mobile clients</div>
+      </div>
 
-        <div class="card svc users" id="users">
-          <div class="tile">
-            <img src="icons/aws-users.svg" alt="">
+      <div class="service small" style="left: 250px; top: 118px;">
+        <img src="icons/amazon-route53.svg" alt="" />
+        <div class="name">Amazon Route 53</div>
+        <div class="sub">Optional DNS + health check</div>
+      </div>
+
+      <div class="service highlight" style="left: 435px; top: 112px;">
+        <img src="icons/amazon-cloudfront.svg" alt="" />
+        <div class="name">Amazon CloudFront</div>
+        <div class="sub">TLS · caching · security headers</div>
+      </div>
+
+      <div class="service small" style="left: 650px; top: 118px;">
+        <img src="icons/amazon-s3.svg" alt="" />
+        <div class="name">Amazon S3</div>
+        <div class="sub">Private static assets via OAC</div>
+      </div>
+
+      <!-- Region and VPC -->
+      <section class="group region">
+        <span class="group-label"><img src="icons/aws-cloud.svg" alt="" style="width:13px;height:13px;vertical-align:-3px;margin-right:5px;" />AWS Region · us-east-1</span>
+        <span class="group-note">Multi-AZ by design</span>
+
+        <section class="group vpc">
+          <span class="group-label"><img src="icons/amazon-vpc.svg" alt="" style="width:13px;height:13px;vertical-align:-3px;margin-right:5px;" />Amazon VPC · 10.0.0.0/16</span>
+          <span class="group-note">Public, private app and private data tiers</span>
+
+          <!-- Public subnet -->
+          <div class="subnet public">
+            <div class="subnet-label"><img src="icons/public-subnet.svg" alt="" />Public subnets · 2 AZs</div>
+            <div class="subnet-cidr">10.0.0.0/24 · 10.0.1.0/24</div>
+
+            <div class="service small" style="left: 100px; top: 40px;">
+              <img src="icons/amazon-vpc-internet-gateway.svg" alt="" />
+              <div class="name">Internet Gateway</div>
+              <div class="sub">VPC edge</div>
+            </div>
+
+            <div class="service compact" style="left: 85px; top: 120px;">
+              <img src="icons/elastic-load-balancing-alb.svg" alt="" />
+              <div class="name">Application Load Balancer</div>
+              <div class="sub">internet-facing · :80</div>
+            </div>
+
+            <div class="badge" style="left: 232px; top: 138px;">
+              <img src="icons/aws-waf.svg" alt="" />AWS WAF
+            </div>
+
+            <div class="service small" style="left: 100px; top: 270px;">
+              <img src="icons/amazon-vpc-nat-gateway.svg" alt="" />
+              <div class="name">NAT Gateway</div>
+              <div class="sub">Egress · one per AZ</div>
+            </div>
           </div>
-          <div class="copy"><div class="svc-name">Users</div><div class="svc-sub">Web &amp; mobile clients</div></div>
-        </div>
 
-        <div class="card svc route53" id="route53">
-          <div class="tile">
-            <img src="icons/amazon-route53.svg" alt="">
+          <!-- Private app subnet -->
+          <div class="subnet app">
+            <div class="subnet-label"><img src="icons/private-subnet.svg" alt="" />Private app subnets · 2 AZs</div>
+            <div class="subnet-cidr">10.0.10.0/24 · 10.0.11.0/24</div>
+
+            <div class="asg">
+              <span class="asg-label"><img src="icons/amazon-ec2-auto-scaling.svg" alt="" />EC2 Auto Scaling group · min 2 / desired 2 / max 6</span>
+
+              <div class="service compact" style="left: 55px; top: 55px;">
+                <img src="icons/amazon-ec2-instance.svg" alt="" />
+                <div class="name">TaskBoard EC2</div>
+                <div class="sub">t3.micro · us-east-1a</div>
+              </div>
+
+              <div class="service compact" style="left: 265px; top: 55px;">
+                <img src="icons/amazon-ec2-instance.svg" alt="" />
+                <div class="name">TaskBoard EC2</div>
+                <div class="sub">t3.micro · us-east-1b</div>
+              </div>
+
+              <div class="note" style="left: 55px; top: 178px; width: 360px;">
+                Amazon Linux 2023 · Node.js · IMDSv2 · encrypted gp3<br />
+                <b>Health check:</b> /api/health · CPU + request-count scaling
+              </div>
+            </div>
           </div>
-          <div class="copy"><div class="svc-name">Route 53</div><div class="svc-sub">Optional DNS + health checks</div></div>
-        </div>
 
-        <div class="card svc cloudfront" id="cloudfront">
-          <div class="tile tile-orange">
-            <img src="icons/amazon-cloudfront.svg" alt="">
+          <!-- Private data subnet -->
+          <div class="subnet data">
+            <div class="subnet-label"><img src="icons/private-subnet.svg" alt="" />Private data subnets · 2 AZs</div>
+            <div class="subnet-cidr">10.0.20.0/24 · 10.0.21.0/24</div>
+
+            <div class="service compact" style="left: 45px; top: 90px;">
+              <img src="icons/amazon-rds.svg" alt="" />
+              <div class="name">Amazon RDS · MySQL 8.0</div>
+              <div class="sub">Primary · db.t4g.micro</div>
+            </div>
+
+            <div class="service compact" style="left: 265px; top: 90px;">
+              <img src="icons/amazon-rds.svg" alt="" />
+              <div class="name">Multi-AZ standby</div>
+              <div class="sub">Synchronous · automatic failover</div>
+            </div>
+
+            <div class="note" style="left: 60px; top: 215px; width: 410px;">
+              Encrypted gp3 · 7-day backups · storage autoscaling<br />
+              <b>No public endpoint</b> · port 3306 from app security group only
+            </div>
           </div>
-          <div class="copy"><div class="svc-name">CloudFront</div><div class="svc-sub">TLS termination · caching · OAC</div></div>
-        </div>
-
-        <div class="card svc s3" id="s3">
-          <div class="tile">
-            <img src="icons/amazon-s3.svg" alt="">
-          </div>
-          <div class="copy"><div class="svc-name">Amazon S3</div><div class="svc-sub">Private static assets</div></div>
-        </div>
-
-        <div class="edge-note">
-          <b>Viewer path.</b> Clients hit the CloudFront domain name (or a Route 53 alias when a custom
-          domain is configured). CloudFront terminates TLS, serves <code>/static/*</code> from S3 through
-          Origin Access Control, and forwards everything else to the ALB origin.
-          <span class="small">Route 53, the ACM certificate, and both alias records are created only when <code>domain_name</code> and <code>hosted_zone_id</code> are set.</span>
-        </div>
+        </section>
       </section>
 
-      <!-- Region -->
-      <section class="panel region">
-        <span class="panel-label region-label"><img src="icons/aws-cloud.svg" alt=""> AWS Region</span>
-        <span class="region-sub">us-east-1 · multi-AZ by design</span>
+      <!-- Shared services -->
+      <section class="group shared">
+        <span class="group-label">Shared services · security, operations and delivery</span>
 
-        <div class="panel vpc">
-          <span class="panel-label vpc-label"><img src="icons/amazon-vpc.svg" alt=""> VPC · 10.0.0.0/16</span>
-          <span class="vpc-sub">3 subnet tiers · 2 AZs · no public IPs on compute or data</span>
-
-          <div class="card svc igw" id="igw">
-            <div class="tile tile-small">
-            <img src="icons/amazon-vpc-internet-gateway.svg" alt="">
-          </div>
-            <div class="copy"><div class="svc-name">Internet Gateway</div><div class="svc-sub">VPC edge</div></div>
-          </div>
-
-          <div class="alb" id="alb">
-            <div class="tile">
-            <img src="icons/elastic-load-balancing-alb.svg" alt="">
-          </div>
-            <div class="alb-copy">
-              <div class="alb-title">Application Load Balancer</div>
-              <div class="alb-sub">internet-facing · listener :80 → target group :3000 · health check <span class="mono">/api/health</span></div>
-            </div>
-            <div class="alb-tags"><span>least outstanding</span><span>cross-zone</span><span>2 public subnets</span></div>
-            <div class="waf-badge">
-              <div class="tile">
-            <img src="icons/aws-waf.svg" alt="">
-          </div>
-              <div><div class="waf-title">AWS WAF</div><div class="waf-sub">OWASP · IP reputation<br />rate limiting</div></div>
-            </div>
-          </div>
-
-          <!-- AZ A -->
-          <article class="az az-a" id="az-a">
-            <div class="az-head"><span>Availability Zone</span><strong>us-east-1a</strong></div>
-
-            <div class="subnet subnet-public">
-              <span class="subnet-label"><img src="icons/public-subnet.svg" alt=""> Public subnet · 10.0.0.0/24</span>
-              <div class="card nat" id="nat-a">
-                <div class="tile tile-small">
-            <img src="icons/amazon-vpc-nat-gateway.svg" alt="">
-          </div>
-                <div class="copy"><div class="svc-name">NAT Gateway</div><div class="svc-sub">Elastic IP · egress only</div></div>
-              </div>
-              <span class="route-tag"><b>Public route table</b><br />0.0.0.0/0 → Internet Gateway<br />ALB node · AZ-local</span>
-            </div>
-
-            <div class="subnet subnet-app">
-              <span class="subnet-label"><img src="icons/private-subnet.svg" alt=""> Private app subnet · 10.0.10.0/24</span>
-              <div class="asg" id="asg-a">
-                <span class="asg-label"><img src="icons/amazon-ec2-auto-scaling.svg" alt=""> Auto Scaling group · min 2 / desired 2 / max 6</span>
-                <div class="card ec2">
-                  <div class="ec2-row">
-                    <div class="tile">
-            <img src="icons/amazon-ec2.svg" alt="">
-          </div>
-                    <div class="copy">
-                      <div class="ec2-name">TaskBoard instance</div>
-                      <div class="ec2-sub">Node.js 22 · Amazon Linux 2023 · <b>t3.micro</b></div>
-                    </div>
-                    <span class="badge badge-private">private · no SSH</span>
-                  </div>
-                  <div class="meta-grid">
-                    <span>IMDSv2 required</span><span>SSM agent</span>
-                    <span>CloudWatch agent</span><span>encrypted gp3 root</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="subnet subnet-data">
-              <span class="subnet-label"><img src="icons/private-subnet.svg" alt=""> Private data subnet · 10.0.20.0/24</span>
-              <div class="card rds" id="rds-a">
-                <div class="ec2-row">
-                  <div class="tile tile-green">
-            <img src="icons/amazon-rds.svg" alt="">
-          </div>
-                  <div class="copy">
-                    <div class="rds-name">Amazon RDS · MySQL 8.0</div>
-                    <div class="rds-sub">Multi-AZ · encrypted gp3 · automated backups</div>
-                  </div>
-                  <span class="badge badge-primary">primary</span>
-                </div>
-                <div class="rds-meta">
-                  <span><b>db.t4g.micro</b></span><span>port 3306</span><span>7-day backups</span><span>Performance Insights</span><span>backup window 03:00 UTC</span><span>minor upgrades on</span>
-                </div>
-              </div>
-              <span class="data-note">Synchronous standby in us-east-1b · automatic failover · <b>no public endpoint</b></span>
-            </div>
-          </article>
-
-          <!-- AZ B -->
-          <article class="az az-b" id="az-b">
-            <div class="az-head"><span>Availability Zone</span><strong>us-east-1b</strong></div>
-
-            <div class="subnet subnet-public">
-              <span class="subnet-label"><img src="icons/public-subnet.svg" alt=""> Public subnet · 10.0.1.0/24</span>
-              <div class="card nat" id="nat-b">
-                <div class="tile tile-small">
-            <img src="icons/amazon-vpc-nat-gateway.svg" alt="">
-          </div>
-                <div class="copy"><div class="svc-name">NAT Gateway</div><div class="svc-sub">Elastic IP · egress only</div></div>
-              </div>
-              <span class="route-tag"><b>Public route table</b><br />0.0.0.0/0 → Internet Gateway<br />ALB node · AZ-local</span>
-            </div>
-
-            <div class="subnet subnet-app">
-              <span class="subnet-label"><img src="icons/private-subnet.svg" alt=""> Private app subnet · 10.0.11.0/24</span>
-              <div class="asg" id="asg-b">
-                <span class="asg-label"><img src="icons/amazon-ec2-auto-scaling.svg" alt=""> Auto Scaling group · min 2 / desired 2 / max 6</span>
-                <div class="card ec2">
-                  <div class="ec2-row">
-                    <div class="tile">
-            <img src="icons/amazon-ec2.svg" alt="">
-          </div>
-                    <div class="copy">
-                      <div class="ec2-name">TaskBoard instance</div>
-                      <div class="ec2-sub">Node.js 22 · Amazon Linux 2023 · <b>t3.micro</b></div>
-                    </div>
-                    <span class="badge badge-private">private · no SSH</span>
-                  </div>
-                  <div class="meta-grid">
-                    <span>IMDSv2 required</span><span>SSM agent</span>
-                    <span>CloudWatch agent</span><span>encrypted gp3 root</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="subnet subnet-data">
-              <span class="subnet-label"><img src="icons/private-subnet.svg" alt=""> Private data subnet · 10.0.21.0/24</span>
-              <div class="card rds" id="rds-b">
-                <div class="ec2-row">
-                  <div class="tile tile-green">
-            <img src="icons/amazon-rds.svg" alt="">
-          </div>
-                  <div class="copy">
-                    <div class="rds-name">RDS standby replica</div>
-                    <div class="rds-sub">Synchronous replication · automatic failover</div>
-                  </div>
-                  <span class="badge badge-standby">standby</span>
-                </div>
-                <div class="rds-meta">
-                  <span><b>same instance class</b></span><span>no direct reads</span><span>AZ failure target</span><span>same subnet group</span><span>same parameter group</span>
-                </div>
-              </div>
-              <span class="data-note">Managed by RDS Multi-AZ · promoted automatically · <b>no public endpoint</b></span>
-            </div>
-          </article>
+        <div class="service compact" style="left: 110px; top: 48px;">
+          <img src="icons/aws-secrets-manager.svg" alt="" />
+          <div class="name">AWS Secrets Manager</div>
+          <div class="sub">Rotated DB password</div>
         </div>
+
+        <div class="service compact" style="left: 300px; top: 48px;">
+          <img src="icons/aws-systems-manager.svg" alt="" />
+          <div class="name">AWS Systems Manager</div>
+          <div class="sub">Session Manager · Parameter Store</div>
+        </div>
+
+        <div class="service compact" style="left: 490px; top: 48px;">
+          <img src="icons/amazon-cloudwatch.svg" alt="" />
+          <div class="name">Amazon CloudWatch</div>
+          <div class="sub">Dashboard · 10 alarms · app logs</div>
+        </div>
+
+        <div class="service compact" style="left: 680px; top: 48px;">
+          <img src="icons/amazon-sns.svg" alt="" />
+          <div class="name">Amazon SNS</div>
+          <div class="sub">Alarm and budget email</div>
+        </div>
+
+        <div class="service compact" style="left: 870px; top: 48px;">
+          <img src="icons/amazon-s3.svg" alt="" />
+          <div class="name">Amazon S3</div>
+          <div class="sub">ALB access logs · app artifact</div>
+        </div>
+
+        <div class="service compact" style="left: 1060px; top: 48px;">
+          <img src="icons/amazon-cloudwatch-logs.svg" alt="" />
+          <div class="name">CloudWatch Logs</div>
+          <div class="sub">WAF · VPC flow · application</div>
+        </div>
+
+        <div class="service compact" style="left: 1250px; top: 48px;">
+          <img src="icons/aws-budgets.svg" alt="" />
+          <div class="name">AWS Budgets</div>
+          <div class="sub">Cost alerts at 80% / 100%</div>
+        </div>
+
+        <div class="service compact" style="left: 1440px; top: 48px;">
+          <img src="icons/aws-cloudformation.svg" alt="" />
+          <div class="name">Infrastructure as code</div>
+          <div class="sub">Terraform · GitHub Actions CI</div>
+        </div>
+
+        <div class="shared-note">No SSH or bastion · least-privilege instance role · outbound 443 through NAT · every resource defined in Terraform</div>
       </section>
 
-      <!-- Sidebar -->
-      <aside class="panel sidebar">
-        <h2>Operations &amp; security</h2>
-        <p class="sidebar-sub">No bastion. No inbound SSH. Configuration, credentials and telemetry travel over outbound 443 through the NAT gateways.</p>
-
-        <div class="op-card op-ssm">
-          <div class="tile">
-            <img src="icons/aws-systems-manager.svg" alt="">
-          </div>
-          <div class="copy">
-            <div class="op-title">AWS Systems Manager</div>
-            <div class="op-desc">Session Manager shells and Parameter Store runtime configuration. Instance role only — no keys on disk.</div>
-          </div>
-          <span class="op-tag">session manager · parameter store</span>
-        </div>
-
-        <div class="op-card op-cw">
-          <div class="tile">
-            <img src="icons/amazon-cloudwatch.svg" alt="">
-          </div>
-          <div class="copy">
-            <div class="op-title">Amazon CloudWatch</div>
-            <div class="op-desc">One dashboard for ALB, ASG, RDS and WAF. Alarms cover 5xx, latency, unhealthy targets, CPU, storage, connections and blocked requests.</div>
-          </div>
-          <span class="op-tag">dashboard · 10 alarms · logs</span>
-        </div>
-
-        <div class="op-card op-sns">
-          <div class="tile">
-            <img src="icons/amazon-sns.svg" alt="">
-          </div>
-          <div class="copy">
-            <div class="op-title">Amazon SNS</div>
-            <div class="op-desc">Email subscribers receive alarm transitions and recovery notices. Budget guardrail alerts use the same address list.</div>
-          </div>
-          <span class="op-tag">alarm + budget notifications</span>
-        </div>
-
-        <div class="op-card op-secrets">
-          <div class="tile">
-            <img src="icons/aws-secrets-manager.svg" alt="">
-          </div>
-          <div class="copy">
-            <div class="op-title">AWS Secrets Manager</div>
-            <div class="op-desc">RDS generates and rotates the master password. Instances read it with their IAM role; no credential appears in user data or source control.</div>
-          </div>
-          <span class="op-tag">managed rotation · least privilege</span>
-        </div>
-
-        <div class="op-card op-logs">
-          <div class="tile">
-            <img src="icons/amazon-s3.svg" alt="">
-          </div>
-          <div class="copy">
-            <div class="op-title">Logging buckets</div>
-            <div class="op-desc">ALB access logs and the immutable application artifact share a private, encrypted, versioned bucket with a 90-day log lifecycle.</div>
-          </div>
-          <span class="op-tag">alb logs · app artifact · lifecycle</span>
-        </div>
-
-        <div class="op-card op-iac">
-          <div class="tile">
-            <img src="icons/aws-cloudformation.svg" alt="">
-          </div>
-          <div class="copy">
-            <div class="op-title">Terraform + GitHub Actions</div>
-            <div class="op-desc">Every resource is code. CI runs <span style="font-family: var(--mono); font-size: 10.5px;">terraform fmt</span> and <span style="font-family: var(--mono); font-size: 10.5px;">validate</span> plus the Node test suite; apply is a reviewed manual step.</div>
-          </div>
-          <span class="op-tag">infrastructure as code · reproducible</span>
-        </div>
-
-        <div class="op-card op-guard">
-          <div class="tile tile-orange">
-            <img src="icons/aws-shield.svg" alt="">
-          </div>
-          <div class="copy">
-            <div class="op-title">Defence in depth</div>
-            <ul class="guard-list">
-              <li>WAF managed rules + rate limiting</li>
-              <li>Least-privilege security groups</li>
-              <li>CloudFront-only origin + shared header</li>
-              <li>NACLs as a coarse second layer</li>
-              <li>Private subnets, encrypted storage</li>
-              <li>VPC flow logs + CloudTrail-ready IAM</li>
-            </ul>
-          </div>
-        </div>
-
-        <p class="cost-note"><b>Runs as a capstone, not a free tier.</b> Multi-AZ RDS, two NAT gateways, ALB, WAF and CloudFront cost roughly $130–170/month on-demand. See <b>docs/cost-estimate.md</b>; tear down after the demo.</p>
-      </aside>
-
-      <svg class="wires" id="wires" viewBox="0 0 2400 1500" aria-hidden="true">
+      <!-- Connectors -->
+      <svg class="wires" viewBox="0 0 1800 1100" aria-hidden="true">
         <defs>
-          <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-            <path d="M0,0 L10,5 L0,10 Z" fill="#2a2925" />
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0,0 L10,5 L0,10 Z" fill="#4f6f8f" />
           </marker>
-          <marker id="arrow-orange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-            <path d="M0,0 L10,5 L0,10 Z" fill="#d9552b" />
+          <marker id="arrow-dash" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0,0 L10,5 L0,10 Z" fill="#8494a3" />
           </marker>
-          <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-            <path d="M0,0 L10,5 L0,10 Z" fill="#2f6b4f" />
-          </marker>
-          <marker id="arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-            <path d="M0,0 L10,5 L0,10 Z" fill="#8f8a7e" />
+          <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0,0 L10,5 L0,10 Z" fill="#5b8c4a" />
           </marker>
         </defs>
+
+        <path d="M205 140 H245" fill="none" stroke="#4f6f8f" stroke-width="1.8" marker-end="url(#arrow)" />
+        <path d="M385 140 H430" fill="none" stroke="#4f6f8f" stroke-width="1.8" marker-end="url(#arrow)" />
+        <path d="M600 140 H645" fill="none" stroke="#4f6f8f" stroke-width="1.8" marker-end="url(#arrow)" />
+
+        <path d="M520 190 V230 H240 V465" fill="none" stroke="#4f6f8f" stroke-width="1.8" marker-end="url(#arrow)" />
+        <path d="M240 425 V465" fill="none" stroke="#4f6f8f" stroke-width="1.5" marker-end="url(#arrow)" />
+        <path d="M375 489 H560" fill="none" stroke="#4f6f8f" stroke-width="1.8" marker-end="url(#arrow)" />
+        <path d="M1060 500 H1140" fill="none" stroke="#5b8c4a" stroke-width="1.8" marker-end="url(#arrow-green)" />
+        <path d="M800 650 V820" fill="none" stroke="#8494a3" stroke-width="1.6" stroke-dasharray="6 5" marker-end="url(#arrow-dash)" />
       </svg>
 
+      <span class="step" style="left: 225px; top: 125px;">1</span>
+      <span class="step optional" style="left: 407px; top: 125px;">2</span>
+      <span class="step" style="left: 622px; top: 125px;">3</span>
+      <span class="step" style="left: 366px; top: 225px;">4</span>
+      <span class="step" style="left: 455px; top: 462px;">5</span>
+      <span class="step" style="left: 1085px; top: 478px;">6</span>
+      <span class="step" style="left: 815px; top: 780px;">7</span>
+
+      <div class="wire-label" style="left: 225px; top: 162px;">HTTPS</div>
+      <div class="wire-label" style="left: 407px; top: 162px;">alias (optional)</div>
+      <div class="wire-label accent" style="left: 622px; top: 162px;">OAC · /static/*</div>
+      <div class="wire-label accent" style="left: 380px; top: 244px;">HTTPS + origin verification header</div>
+      <div class="wire-label" style="left: 450px; top: 500px;">target group :3000</div>
+      <div class="wire-label green" style="left: 1090px; top: 520px;">MySQL 3306</div>
+      <div class="wire-label" style="left: 885px; top: 805px;">config · secrets · telemetry</div>
+
       <footer class="footer">
-        <div class="legend">
-          <span><i></i> request path</span>
-          <span><i class="dash"></i> management / telemetry</span>
-          <span><i class="orange"></i> edge or database flow</span>
-        </div>
-        <span>Diagram source: docs/diagrams/architecture.html · Infrastructure: source/terraform · Icons: AWS Architecture Icons</span>
+        <span>Architecture source: <b>docs/diagrams/architecture.html</b> · Icons: <b>AWS Architecture Icons</b></span>
+        <span>Route 53 / ACM are optional · default deployment uses the CloudFront domain</span>
       </footer>
     </div>
-
-    <script>
-      const canvas = document.querySelector(".canvas");
-      const svg = document.getElementById("wires");
-      const origin = canvas.getBoundingClientRect();
-
-      function box(id) {
-        const r = document.getElementById(id).getBoundingClientRect();
-        return {
-          x: r.left - origin.left,
-          y: r.top - origin.top,
-          w: r.width,
-          h: r.height,
-          cx: r.left - origin.left + r.width / 2,
-          cy: r.top - origin.top + r.height / 2,
-          right: r.left - origin.left + r.width,
-          bottom: r.top - origin.top + r.height,
-        };
-      }
-
-      const C = {
-        ink: "#2a2925",
-        orange: "#d9552b",
-        green: "#2f6b4f",
-        muted: "#8f8a7e",
-      };
-
-      function drawPath(d, color, dash, width, marker) {
-        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-        path.setAttribute("d", d);
-        path.setAttribute("fill", "none");
-        path.setAttribute("stroke", color);
-        path.setAttribute("stroke-width", width || 2.3);
-        path.setAttribute("stroke-linecap", "round");
-        if (dash) path.setAttribute("stroke-dasharray", dash);
-        if (marker !== false) path.setAttribute("marker-end", "url(#" + marker + ")");
-        svg.appendChild(path);
-        return path;
-      }
-
-      function cubic(p1, p2) {
-        const horizontal = Math.abs(p2.x - p1.x) >= Math.abs(p2.y - p1.y);
-        let c1, c2;
-        if (horizontal) {
-          const dx = (p2.x - p1.x) * 0.5;
-          c1 = { x: p1.x + dx, y: p1.y };
-          c2 = { x: p2.x - dx, y: p2.y };
-        } else {
-          const dy = (p2.y - p1.y) * 0.5;
-          c1 = { x: p1.x, y: p1.y + dy };
-          c2 = { x: p2.x, y: p2.y - dy };
-        }
-        return "M" + p1.x + " " + p1.y + " C" + c1.x + " " + c1.y + ", " + c2.x + " " + c2.y + ", " + p2.x + " " + p2.y;
-      }
-
-      function label(text, x, y, kind) {
-        const el = document.createElement("div");
-        el.className = "flow-label" + (kind ? " " + kind : "");
-        el.textContent = text;
-        el.style.left = x + "px";
-        el.style.top = y + "px";
-        canvas.appendChild(el);
-      }
-
-      function number(n, x, y) {
-        const el = document.createElement("span");
-        el.className = "flow-num";
-        el.textContent = n;
-        el.style.left = x + "px";
-        el.style.top = y + "px";
-        canvas.appendChild(el);
-      }
-
-      function midpoint(path, t) {
-        const p = path.getPointAtLength(path.getTotalLength() * t);
-        return { x: p.x, y: p.y };
-      }
-
-      // Viewer path -------------------------------------------------------------
-      const users = box("users");
-      const route53 = box("route53");
-      const cf = box("cloudfront");
-      const s3 = box("s3");
-      const igw = box("igw");
-      const alb = box("alb");
-      const asgA = box("asg-a");
-      const asgB = box("asg-b");
-      const rdsA = box("rds-a");
-      const rdsB = box("rds-b");
-      const natA = box("nat-a");
-      const natB = box("nat-b");
-
-      const p1 = drawPath(cubic({ x: users.right, y: users.cy }, { x: route53.x, y: route53.cy }), C.ink, null, 2.4, "arrow");
-      number("1", midpoint(p1, 0.5).x, midpoint(p1, 0.5).y - 22);
-
-      drawPath(cubic({ x: route53.right, y: route53.cy }, { x: cf.x, y: cf.cy }), C.ink, null, 2.4, "arrow");
-
-      const staticPath = drawPath(
-        cubic({ x: cf.right, y: cf.y + cf.h * 0.42 }, { x: s3.x, y: s3.y + s3.h * 0.42 }),
-        C.orange, "7 6", 2.2, "arrow-orange"
-      );
-
-      const originFetch = drawPath(
-        cubic({ x: cf.cx, y: cf.bottom }, { x: igw.cx, y: igw.y }),
-        C.orange, null, 2.6, "arrow-orange"
-      );
-      label("HTTPS origin · WAF inspected", midpoint(originFetch, 0.52).x, midpoint(originFetch, 0.52).y, "accent");
-      number("2", midpoint(originFetch, 0.78).x - 18, midpoint(originFetch, 0.78).y);
-
-      drawPath(cubic({ x: igw.cx, y: igw.bottom }, { x: alb.x + alb.w * 0.5, y: alb.y }), C.ink, null, 2.2, "arrow");
-
-      // ALB to each application tier -------------------------------------------
-      const toA = drawPath(cubic({ x: asgA.cx, y: alb.bottom }, { x: asgA.cx, y: asgA.y }), C.ink, null, 2.4, "arrow");
-      const toB = drawPath(cubic({ x: asgB.cx, y: alb.bottom }, { x: asgB.cx, y: asgB.y }), C.ink, null, 2.4, "arrow");
-      number("3", asgB.cx, asgB.y - 185);
-
-      // Application to database -------------------------------------------------
-      const dbA = drawPath(cubic({ x: asgA.cx, y: asgA.bottom }, { x: rdsA.cx, y: rdsA.y }), C.ink, null, 2.4, "arrow");
-      const dbB = drawPath(cubic({ x: asgB.cx, y: asgB.bottom }, { x: rdsB.cx, y: rdsB.y }), C.ink, null, 2.4, "arrow");
-      label("MySQL 3306", midpoint(dbA, 0.58).x, midpoint(dbA, 0.58).y);
-      number("4", midpoint(dbB, 0.58).x, midpoint(dbB, 0.58).y);
-
-      // Synchronous replication ------------------------------------------------
-      const repl = drawPath(
-        "M" + rdsA.right + " " + rdsA.cy + " H" + (rdsB.x - 4),
-        C.green, "7 7", 2.1, "arrow-green"
-      );
-      repl.setAttribute("marker-start", "url(#arrow-green)");
-      label("sync replicas", (rdsA.right + rdsB.x) / 2, rdsA.cy - 18, "green");
-    </script>
   </body>
 </html>

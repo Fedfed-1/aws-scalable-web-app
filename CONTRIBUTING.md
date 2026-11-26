@@ -38,7 +38,7 @@ Run `./scripts/validate.sh` from the repository root to run all offline checks a
 
 ## Changing the diagram
 
-Edit `docs/diagrams/architecture.html` and re-render the PNG at 2400×1500 CSS pixels with a device scale factor of 2. Keep the editable source in the repository and embed the PNG in the README. Service icons must come from the official AWS Architecture Icons package; copy the needed SVG into `docs/diagrams/icons/` and record the source in `docs/diagrams/icons/README.md`. Do not replace official icons with hand-drawn glyphs.
+Edit `docs/diagrams/architecture.html` and re-render the PNG at 1800×1100 CSS pixels with a device scale factor of 2. Keep the editable source in the repository and embed the PNG in the README. Follow the AWS Solutions architecture-diagram style: white canvas, pastel draw.io-style group boxes, compact icon-and-label services, and numbered arrows. Service icons must come from the official AWS Architecture Icons package; copy the needed SVG into `docs/diagrams/icons/` and record the source in `docs/diagrams/icons/README.md`. Do not replace official icons with hand-drawn glyphs.
 
 ## Changing documentation
 
