@@ -4,6 +4,8 @@ A production-shaped reference architecture for an AWS Solutions Architect – As
 
 ![TaskBoard architecture](docs/diagrams/architecture.png)
 
+The diagram uses the [official AWS Architecture Icons](https://aws.amazon.com/architecture/icons/); the SVG subset and source details are in [`docs/diagrams/icons/`](docs/diagrams/icons/).
+
 > **This repository is a reference implementation, not a deployed service.** It includes the architecture, infrastructure code, application code, and runbooks. No AWS account or live URL is required to review it. Deploying the default configuration creates billable resources — see [cost estimate](docs/cost-estimate.md).
 
 ## Table of contents
@@ -58,7 +60,8 @@ The full diagram source is [`docs/diagrams/architecture.html`](docs/diagrams/arc
 │   ├── design-decisions.md         # Choices, alternatives, and trade-offs
 │   └── diagrams/
 │       ├── architecture.html       # Editable diagram source
-│       └── architecture.png        # Rendered diagram embedded above
+│       ├── architecture.png        # Rendered diagram embedded above
+│       └── icons/                  # Official AWS Architecture Icons used by the diagram
 ├── scripts/
 │   ├── validate.sh                 # Local formatting, syntax, and unit checks
 │   └── smoke-test.sh               # Local HTTP checks against the Express app

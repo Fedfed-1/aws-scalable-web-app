@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses semantic versioning.
 
+## [Unreleased]
+
+### Changed
+
+- Replaced the hand-drawn diagram glyphs with the official AWS Architecture Icons and regenerated `docs/diagrams/architecture.png`
+- Documented the icon subset and its source in `docs/diagrams/icons/README.md`
+
 ## [1.0.0] - 2026-11-26
 
 ### Added
