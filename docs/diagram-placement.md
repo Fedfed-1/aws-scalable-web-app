@@ -81,7 +81,7 @@ This is the access path used instead of SSH. It works because the instances can 
 
 ## 5. Exact edits to your redrawn diagram
 
-The export `Untitled Diagram.drawio.html` was reviewed. The icon art already uses the correct subnet groups, but several **text labels and connector placements** need correcting.
+The export `Untitled Diagram.drawio.html` was reviewed. An annotated copy with all of the edits below already applied is available as [`user-architecture-annotated.html`](diagrams/user-architecture-annotated.html) and [`user-architecture-annotated.png`](diagrams/user-architecture-annotated.png). The icon art already uses the correct subnet groups, but several **text labels and connector placements** need correcting.
 
 ### Subnets and routing
 

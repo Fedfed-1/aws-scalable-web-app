@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- Annotated copy of the redrawn draw.io diagram with corrected subnet labels, route-table callouts, WAF-on-ALB placement, ASG/scaling notes and Session Manager arrows (`docs/diagrams/user-architecture-annotated.html` and `.png`)
+
 ### Changed
 
 - Added `docs/diagram-placement.md` with exact placement instructions for route tables, NAT gateways, Auto Scaling policies, WAF and Session Manager, including corrections to the exported draw.io diagram

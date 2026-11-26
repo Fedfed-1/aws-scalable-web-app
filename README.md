@@ -35,6 +35,8 @@ For resilience and operations, the stack includes a Multi-AZ Amazon RDS MySQL 8.
 
 _The diagram follows the AWS Solutions architecture-diagram style and uses the [official AWS Architecture Icons](https://aws.amazon.com/architecture/icons/). The editable source is [`docs/diagrams/architecture.html`](docs/diagrams/architecture.html); the SVG icon subset is in [`docs/diagrams/icons/`](docs/diagrams/icons/)._
 
+Your redrawn diagram with the requested corrections applied is also included: [annotated draw.io HTML](docs/diagrams/user-architecture-annotated.html) and [rendered PNG](docs/diagrams/user-architecture-annotated.png). It renames the private subnets, adds route-table callouts, moves WAF to the ALB, and draws the Auto Scaling, CloudWatch and Session Manager annotations.
+
 The numbered flow is:
 
 1. Clients resolve the CloudFront domain, or an optional Route 53 alias when a custom domain is configured.
