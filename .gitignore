@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Terraform working files
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+tfplan
+
+# Local configuration and secrets
+terraform.tfvars
+*.tfvars.json
+.aws/
+.env
+.env.*
+
+# Generated artifacts
+source/terraform/taskboard-app.zip
+*.zip
+
+# Tooling and OS files
+.tools/
+.DS_Store
+Thumbs.db
+*.log
+
+# Editor files
+.idea/
+.vscode/
+*.swp

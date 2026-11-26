@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TaskBoard — Highly available on AWS</title>
+    <meta
+      name="description"
+      content="A small task tracker running on EC2 Auto Scaling behind CloudFront, AWS WAF and an Application Load Balancer, with a Multi-AZ Amazon RDS database."
+    />
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="TaskBoard home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <path d="M4 7h10M4 12h16M4 17h7" />
+            </svg>
+          </span>
+          <span>TaskBoard</span>
+        </a>
+        <div class="topbar-meta">
+          <span class="pill">AWS reference deployment</span>
+          <a href="#runtime">Runtime</a>
+        </div>
+      </header>
+
+      <main>
+        <section class="intro">
+          <div class="intro-copy">
+            <p class="eyebrow">Scalable web application · ALB + Auto Scaling</p>
+            <h1>One board.<br />Two Availability Zones.</h1>
+            <p class="lede">
+              A small task tracker with a production-shaped home. Every request is served by an Auto
+              Scaling instance behind CloudFront and an Application Load Balancer, with data in a
+              Multi-AZ Amazon RDS database.
+            </p>
+          </div>
+          <div class="stats" aria-label="Live runtime summary">
+            <article class="stat">
+              <p class="stat-label">Served by</p>
+              <p class="stat-value mono" id="stat-instance">—</p>
+              <p class="stat-meta">EC2 instance</p>
+            </article>
+            <article class="stat">
+              <p class="stat-label">Availability Zone</p>
+              <p class="stat-value mono" id="stat-az">—</p>
+              <p class="stat-meta">Auto Scaling group</p>
+            </article>
+            <article class="stat">
+              <p class="stat-label">Database</p>
+              <p class="stat-value" id="stat-db">—</p>
+              <p class="stat-meta mono" id="stat-db-meta">checking connection</p>
+            </article>
+          </div>
+        </section>
+
+        <section class="board-section" aria-labelledby="board-title">
+          <div class="board-header">
+            <div>
+              <p class="eyebrow">Shared state</p>
+              <h2 id="board-title">Your board</h2>
+            </div>
+            <form id="task-form" class="task-form">
+              <label class="sr-only" for="task-title">New task</label>
+              <input
+                id="task-title"
+                name="title"
+                type="text"
+                maxlength="120"
+                placeholder="Add a task…"
+                autocomplete="off"
+                required
+              />
+              <button type="submit">Add task</button>
+            </form>
+          </div>
+
+          <p class="board-message" id="board-message" role="status" aria-live="polite"></p>
+
+          <div class="board" id="board">
+            <section class="column" data-status="todo" aria-labelledby="col-todo">
+              <header class="column-header">
+                <h3 id="col-todo"><span class="dot dot-todo"></span>To do</h3>
+                <span class="counter" data-counter>0</span>
+              </header>
+              <div class="cards" data-cards></div>
+              <p class="empty" data-empty>Nothing queued.</p>
+            </section>
+            <section class="column" data-status="in_progress" aria-labelledby="col-doing">
+              <header class="column-header">
+                <h3 id="col-doing"><span class="dot dot-doing"></span>In progress</h3>
+                <span class="counter" data-counter>0</span>
+              </header>
+              <div class="cards" data-cards></div>
+              <p class="empty" data-empty>Nothing in motion.</p>
+            </section>
+            <section class="column" data-status="done" aria-labelledby="col-done">
+              <header class="column-header">
+                <h3 id="col-done"><span class="dot dot-done"></span>Done</h3>
+                <span class="counter" data-counter>0</span>
+              </header>
+              <div class="cards" data-cards></div>
+              <p class="empty" data-empty>Nothing shipped yet.</p>
+            </section>
+          </div>
+        </section>
+
+        <section class="runtime" id="runtime" aria-labelledby="runtime-title">
+          <div class="runtime-copy">
+            <p class="eyebrow">Runtime</p>
+            <h2 id="runtime-title">Where this request landed.</h2>
+            <p>
+              The load balancer spreads requests across healthy instances in both private subnets.
+              Refresh the page a few times — the instance ID and Availability Zone can change.
+            </p>
+            <p class="hint">
+              No inbound SSH port exists. Operators use Systems Manager Session Manager through a
+              private subnet and NAT gateway.
+            </p>
+          </div>
+          <dl class="runtime-grid">
+            <div><dt>Instance</dt><dd class="mono" id="info-instance">loading…</dd></div>
+            <div><dt>Availability Zone</dt><dd class="mono" id="info-az">loading…</dd></div>
+            <div><dt>Instance type</dt><dd class="mono" id="info-type">loading…</dd></div>
+            <div><dt>Region</dt><dd class="mono" id="info-region">loading…</dd></div>
+            <div><dt>App version</dt><dd class="mono" id="info-version">__APP_VERSION__</dd></div>
+            <div><dt>Uptime</dt><dd class="mono" id="info-uptime">loading…</dd></div>
+          </dl>
+        </section>
+
+        <section class="traffic" aria-label="Request path">
+          <p class="traffic-label">Request path</p>
+          <p class="traffic-flow">
+            <span>Viewer</span><span class="arrow">→</span>
+            <span>Route 53</span><span class="arrow">→</span>
+            <span>CloudFront</span><span class="arrow">→</span>
+            <span>WAF</span><span class="arrow">→</span>
+            <span>ALB</span><span class="arrow">→</span>
+            <span>Auto Scaling</span><span class="arrow">→</span>
+            <span>RDS Multi-AZ</span>
+          </p>
+        </section>
+      </main>
+
+      <footer>
+        <p>TaskBoard v__APP_VERSION__ · AWS Solutions Architect – Associate capstone.</p>
+        <p>Static assets are cached by CloudFront from a private S3 bucket.</p>
+      </footer>
+    </div>
+
+    <script src="/static/app.js" defer></script>
+  </body>
+</html>

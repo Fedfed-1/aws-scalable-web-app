@@ -1,0 +1,205 @@
+#!/bin/bash
+set -euo pipefail
+exec > >(tee /var/log/user-data.log | logger -t user-data -s 2>/dev/console) 2>&1
+
+REGION="${aws_region}"
+SSM_PREFIX="${ssm_prefix}"
+APP_PORT="${app_port}"
+ARTIFACT_BUCKET="${artifact_bucket}"
+ARTIFACT_KEY="${artifact_key}"
+APP_VERSION="${app_version}"
+LOG_GROUP="${log_group_name}"
+CW_CONFIG_PARAM="${cloudwatch_config_param}"
+ENVIRONMENT="${environment}"
+
+echo "Starting TaskBoard bootstrap (version $${APP_VERSION}, environment $${ENVIRONMENT})"
+
+# ---------------------------------------------------------------------------
+# Packages
+# ---------------------------------------------------------------------------
+dnf install -y nodejs22 unzip amazon-cloudwatch-agent || dnf install -y nodejs20 unzip amazon-cloudwatch-agent || dnf install -y nodejs unzip amazon-cloudwatch-agent
+if ! command -v npm >/dev/null 2>&1; then
+  dnf install -y npm || dnf install -y nodejs20-npm
+fi
+if ! command -v aws >/dev/null 2>&1; then
+  dnf install -y awscli-2 || dnf install -y aws-cli
+fi
+
+node --version
+npm --version
+aws --version
+
+# ---------------------------------------------------------------------------
+# Application user and directories
+# ---------------------------------------------------------------------------
+if ! id taskboard >/dev/null 2>&1; then
+  useradd --system --home-dir /opt/taskboard --shell /sbin/nologin taskboard
+fi
+install -d -o taskboard -g taskboard /opt/taskboard
+install -d -o taskboard -g taskboard /var/log/taskboard
+
+# ---------------------------------------------------------------------------
+# Download and install the immutable application artifact
+# ---------------------------------------------------------------------------
+for attempt in $(seq 1 30); do
+  if aws s3 cp "s3://$${ARTIFACT_BUCKET}/$${ARTIFACT_KEY}" /tmp/taskboard.zip \
+      --region "$${REGION}" --only-show-errors; then
+    break
+  fi
+  echo "Artifact download failed (attempt $${attempt}); retrying in 10s"
+  sleep 10
+done
+test -s /tmp/taskboard.zip
+
+rm -rf /opt/taskboard/*
+unzip -q /tmp/taskboard.zip -d /opt/taskboard
+chown -R taskboard:taskboard /opt/taskboard
+chmod 0750 /opt/taskboard
+
+for attempt in $(seq 1 10); do
+  if runuser -u taskboard -- env HOME=/opt/taskboard \
+      npm --prefix /opt/taskboard ci --omit=dev --no-audit --no-fund; then
+    break
+  fi
+  echo "npm ci failed (attempt $${attempt}); retrying in 10s"
+  sleep 10
+done
+test -d /opt/taskboard/node_modules
+
+# ---------------------------------------------------------------------------
+# Runtime configuration from Parameter Store (no secrets in user data)
+# ---------------------------------------------------------------------------
+DB_HOST=""
+DB_PORT="3306"
+DB_NAME=""
+DB_SECRET_ARN=""
+
+for attempt in $(seq 1 30); do
+  DB_HOST=$(aws ssm get-parameter --name "$${SSM_PREFIX}/db/host" --region "$${REGION}" \
+    --query "Parameter.Value" --output text 2>/dev/null || true)
+  DB_PORT=$(aws ssm get-parameter --name "$${SSM_PREFIX}/db/port" --region "$${REGION}" \
+    --query "Parameter.Value" --output text 2>/dev/null || true)
+  DB_NAME=$(aws ssm get-parameter --name "$${SSM_PREFIX}/db/name" --region "$${REGION}" \
+    --query "Parameter.Value" --output text 2>/dev/null || true)
+  DB_SECRET_ARN=$(aws ssm get-parameter --name "$${SSM_PREFIX}/db/secret-arn" --region "$${REGION}" \
+    --query "Parameter.Value" --output text 2>/dev/null || true)
+
+  if [ -n "$${DB_HOST}" ] && [ -n "$${DB_SECRET_ARN}" ]; then
+    break
+  fi
+  echo "Runtime parameters not ready (attempt $${attempt}); retrying in 10s"
+  sleep 10
+done
+
+test -n "$${DB_HOST}"
+test -n "$${DB_SECRET_ARN}"
+
+install -d -m 0750 /etc/taskboard
+cat > /etc/taskboard/app.env <<EOF
+NODE_ENV=production
+PORT=$${APP_PORT}
+AWS_REGION=$${REGION}
+DB_HOST=$${DB_HOST}
+DB_PORT=$${DB_PORT}
+DB_NAME=$${DB_NAME}
+DB_SECRET_ARN=$${DB_SECRET_ARN}
+DB_POOL_SIZE=5
+APP_VERSION=$${APP_VERSION}
+LOG_LEVEL=info
+STATIC_DIR=/opt/taskboard/static
+EOF
+chown root:taskboard /etc/taskboard/app.env
+chmod 0640 /etc/taskboard/app.env
+
+# ---------------------------------------------------------------------------
+# systemd service with a hardened unit
+# ---------------------------------------------------------------------------
+cat > /etc/systemd/system/taskboard.service <<'EOF'
+[Unit]
+Description=TaskBoard web application
+Documentation=https://github.com/
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=taskboard
+Group=taskboard
+WorkingDirectory=/opt/taskboard
+EnvironmentFile=/etc/taskboard/app.env
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+KillSignal=SIGTERM
+StandardOutput=append:/var/log/taskboard/app.log
+StandardError=append:/var/log/taskboard/app.log
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ReadWritePaths=/var/log/taskboard
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+cat > /etc/logrotate.d/taskboard <<'EOF'
+/var/log/taskboard/app.log {
+  daily
+  rotate 7
+  compress
+  missingok
+  notifempty
+  copytruncate
+}
+EOF
+
+# ---------------------------------------------------------------------------
+# CloudWatch agent: memory, disk and application logs
+# ---------------------------------------------------------------------------
+for attempt in $(seq 1 20); do
+  if aws ssm get-parameter --name "$${CW_CONFIG_PARAM}" --region "$${REGION}" \
+      --query "Parameter.Value" --output text > /tmp/cloudwatch-config.json 2>/dev/null \
+      && [ -s /tmp/cloudwatch-config.json ]; then
+    break
+  fi
+  echo "CloudWatch agent configuration not ready (attempt $${attempt}); retrying in 10s"
+  sleep 10
+done
+
+if [ -s /tmp/cloudwatch-config.json ]; then
+  cp /tmp/cloudwatch-config.json /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
+  /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl \
+    -a fetch-config -m ec2 -s -c file:/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json || true
+fi
+
+# ---------------------------------------------------------------------------
+# Hostname and services
+# ---------------------------------------------------------------------------
+TOKEN=$(curl -s -X PUT "http://169.254.169.254/latest/api/token" \
+  -H "X-aws-ec2-metadata-token-ttl-seconds: 300" || true)
+INSTANCE_ID=$(curl -s -H "X-aws-ec2-metadata-token: $${TOKEN}" \
+  "http://169.254.169.254/latest/meta-data/instance-id" || true)
+if [ -n "$${INSTANCE_ID}" ]; then
+  hostnamectl set-hostname "taskboard-$${INSTANCE_ID: -8}"
+fi
+
+systemctl daemon-reload
+systemctl enable --now taskboard
+systemctl enable --now amazon-ssm-agent || true
+
+for attempt in $(seq 1 30); do
+  if curl -fsS "http://127.0.0.1:$${APP_PORT}/api/health" >/dev/null 2>&1; then
+    echo "TaskBoard is answering health checks"
+    break
+  fi
+  sleep 5
+done
+
+echo "Bootstrap complete for $${APP_VERSION}"

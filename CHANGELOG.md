@@ -1,0 +1,20 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses semantic versioning.
+
+## [1.0.0] - 2026-11-26
+
+### Added
+
+- Terraform reference architecture for a two-AZ VPC with public, private application, and private data subnet tiers, NAT gateways, security groups, and NACLs
+- Internet-facing Application Load Balancer with a private-subnet EC2 Auto Scaling group, launch template, health checks, CPU target tracking, and request-count step scaling
+- CloudFront distribution with OAC-backed private S3 static origin, security headers policy, and automatic static invalidation
+- Regional AWS WAFv2 Web ACL with four managed rule groups and a per-client rate limit, attached to the ALB
+- Multi-AZ RDS MySQL 8.0 with encrypted storage, backups, storage autoscaling, Performance Insights, deletion protection, and Secrets Manager credentials
+- Systems Manager Session Manager and Parameter Store-based runtime configuration; no SSH or bastion
+- CloudWatch dashboard, ten alarms, SNS notifications, application/WAF/VPC flow logs, and an AWS Budget
+- Optional Route 53, ACM, alias records, and health check behind `domain_name` and `hosted_zone_id`
+- Node.js/Express TaskBoard application with a server-rendered UI, task CRUD API, health/info endpoints, structured logs, and eight unit tests
+- Editable HTML architecture diagram and rendered PNG
+- Deployment guide, architecture notes, operations runbook, security notes, cost estimate, testing record, and design decisions
+- GitHub Actions workflow for formatting, Terraform validation, application tests, and shell syntax checks
